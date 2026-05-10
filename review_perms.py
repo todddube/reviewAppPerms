@@ -13,10 +13,12 @@ import shutil
 import os
 import sys
 import tempfile
+import json
+import time
 from pathlib import Path
 from datetime import datetime
 from typing import Optional
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
 
 from textual.app import App, ComposeResult
 from textual.widgets import (
@@ -34,6 +36,11 @@ from rich.markup import escape
 
 USER_TCC_DB   = Path.home() / "Library/Application Support/com.apple.TCC/TCC.db"
 SYSTEM_TCC_DB = Path("/Library/Application Support/com.apple.TCC/TCC.db")
+
+# ── Cache ─────────────────────────────────────────────────────────────────────
+
+CACHE_PATH = Path.home() / ".cache" / "reviewAppPerms" / "permissions_cache.json"
+CACHE_TTL  = 300  # seconds (5 minutes)
 
 
 # ── Service Definitions ───────────────────────────────────────────────────────
@@ -151,6 +158,14 @@ class Permission:
     last_modified: int    # unix timestamp
     source:        str    # "User" | "System"
     client_type:   int    # 0=bundle ID  1=absolute path
+
+    @property
+    def path_valid(self) -> bool:
+        if self.client_type == 1:
+            return os.path.exists(self.bundle_id)
+        if self.app_path in ("Path not found", "", "Unknown"):
+            return False
+        return os.path.exists(self.app_path)
 
     @property
     def status_label(self) -> Text:
@@ -290,7 +305,41 @@ def read_tcc_db(db_path: Path, source: str) -> tuple[list[Permission], Optional[
             os.unlink(tmp_path)
 
 
-def load_all_permissions() -> tuple[list[Permission], list[str]]:
+def save_cache(perms: list[Permission], errors: list[str], fetched_at: float) -> None:
+    try:
+        CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        data = {
+            "fetched_at": fetched_at,
+            "errors":     errors,
+            "permissions": [asdict(p) for p in perms],
+        }
+        CACHE_PATH.write_text(json.dumps(data))
+    except Exception:
+        pass
+
+
+def load_cache() -> tuple[list[Permission], list[str], float, bool]:
+    """Returns (perms, errors, fetched_at, is_fresh). is_fresh=False means stale/missing."""
+    try:
+        if not CACHE_PATH.exists():
+            return [], [], 0.0, False
+        data = json.loads(CACHE_PATH.read_text())
+        fetched_at = float(data.get("fetched_at", 0))
+        if time.time() - fetched_at > CACHE_TTL:
+            return [], [], fetched_at, False
+        perms = [Permission(**p) for p in data["permissions"]]
+        return perms, data.get("errors", []), fetched_at, True
+    except Exception:
+        return [], [], 0.0, False
+
+
+def load_all_permissions(force: bool = False) -> tuple[list[Permission], list[str], float]:
+    """Returns (perms, errors, fetched_at). Uses local cache if fresh (< 5 min)."""
+    if not force:
+        perms, errors, fetched_at, is_fresh = load_cache()
+        if is_fresh:
+            return perms, errors, fetched_at
+
     all_perms: list[Permission] = []
     errors: list[str] = []
 
@@ -300,8 +349,19 @@ def load_all_permissions() -> tuple[list[Permission], list[str]]:
         if err:
             errors.append(err)
 
+    # Deduplicate by row_key, keeping the most recently modified entry
+    seen: dict[str, Permission] = {}
+    for p in all_perms:
+        existing = seen.get(p.row_key)
+        if existing is None or p.last_modified > existing.last_modified:
+            seen[p.row_key] = p
+    all_perms = list(seen.values())
+
     all_perms.sort(key=lambda p: (p.app_name.lower(), p.service_name))
-    return all_perms, errors
+
+    fetched_at = time.time()
+    save_cache(all_perms, errors, fetched_at)
+    return all_perms, errors, fetched_at
 
 
 # ── Confirm Dialog ────────────────────────────────────────────────────────────
@@ -339,18 +399,19 @@ ConfirmScreen {
 class ConfirmScreen(ModalScreen):
     CSS = CONFIRM_CSS
 
-    def __init__(self, title: str, message: str) -> None:
+    def __init__(self, title: str, message: str, confirm_label: str = "Yes, Revoke") -> None:
         super().__init__()
-        self._title   = title
-        self._message = message
+        self._title         = title
+        self._message       = message
+        self._confirm_label = confirm_label
 
     def compose(self) -> ComposeResult:
         with Container(id="dialog"):
             yield Label(self._title, id="dialog-title")
             yield Static(self._message, id="dialog-message")
             with Horizontal(id="dialog-buttons"):
-                yield Button("Yes, Revoke", id="btn-confirm", variant="error")
-                yield Button("Cancel",      id="btn-cancel",  variant="default")
+                yield Button(self._confirm_label, id="btn-confirm", variant="error")
+                yield Button("Cancel",            id="btn-cancel",  variant="default")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         self.dismiss(event.button.id == "btn-confirm")
@@ -481,13 +542,16 @@ class PermissionApp(App):
     TITLE = "macOS Permission Manager"
 
     BINDINGS = [
-        Binding("f",       "focus_filter",   "/ Filter",        show=True),
-        Binding("escape",  "clear_filter",   "Clear",           show=False),
-        Binding("r",       "revoke",         "Revoke",          show=True),
-        Binding("o",       "open_settings",  "System Settings", show=True),
-        Binding("d",       "toggle_detail",  "Toggle Details",  show=True),
-        Binding("ctrl+r",  "reload",         "Reload",          show=True),
-        Binding("q",       "quit",           "Quit",            show=True),
+        Binding("f",       "focus_filter",    "/ Filter",        show=True),
+        Binding("escape",  "clear_filter",    "Clear",           show=False),
+        Binding("m",       "filter_missing",      "Missing Paths",    show=True),
+        Binding("x",       "delete_orphaned",     "Delete Orphaned",  show=True),
+        Binding("ctrl+x",  "delete_all_orphaned", "Delete All Missing",show=True),
+        Binding("r",       "revoke",              "Revoke",           show=True),
+        Binding("o",       "open_settings",   "System Settings", show=True),
+        Binding("d",       "toggle_detail",   "Toggle Details",  show=True),
+        Binding("ctrl+r",  "reload",          "Reload",          show=True),
+        Binding("q",       "quit",            "Quit",            show=True),
     ]
 
     filter_text  = reactive("", init=False)
@@ -495,10 +559,12 @@ class PermissionApp(App):
 
     def __init__(self) -> None:
         super().__init__()
-        self._all:      list[Permission] = []
-        self._visible:  list[Permission] = []
-        self._selected: Optional[Permission] = None
-        self._errors:   list[str] = []
+        self._all:        list[Permission] = []
+        self._visible:    list[Permission] = []
+        self._selected:   Optional[Permission] = None
+        self._errors:     list[str] = []
+        self._fetched_at: float = 0.0
+        self._from_cache: bool = False
 
     # ── layout ──────────────────────────────────────────────────────────────
 
@@ -528,9 +594,17 @@ class PermissionApp(App):
 
     # ── data ─────────────────────────────────────────────────────────────────
 
-    def _do_load(self) -> None:
-        self.notify("Loading permissions…", timeout=2)
-        self._all, self._errors = load_all_permissions()
+    def _do_load(self, force: bool = False) -> None:
+        # Check whether the on-disk cache is still fresh before hitting TCC DBs
+        _, _, cached_at, is_fresh = load_cache()
+        if not force and is_fresh:
+            self._from_cache = True
+            self.notify("Using cached permissions (< 5 min old)", timeout=2)
+        else:
+            self._from_cache = False
+            self.notify("Reading TCC databases…", timeout=2)
+
+        self._all, self._errors, self._fetched_at = load_all_permissions(force=force)
         self._apply_filter()
 
         warning = self.query_one("#fda-warning", Static)
@@ -542,9 +616,11 @@ class PermissionApp(App):
 
     def _apply_filter(self) -> None:
         q = self.filter_text.lower().strip()
+        show_invalid_only = q in ("missing", "invalid", "not found")
         self._visible = [
             p for p in self._all
             if not q
+            or (show_invalid_only and not p.path_valid)
             or q in p.app_name.lower()
             or q in p.service_name.lower()
             or q in p.bundle_id.lower()
@@ -563,13 +639,20 @@ class PermissionApp(App):
                 bundle_disp = "…" + bundle_disp[-43:]
 
             app_disp = perm.app_name
-            if len(app_disp) > 26:
-                app_disp = app_disp[:25] + "…"
+            if len(app_disp) > 24:
+                app_disp = app_disp[:23] + "…"
 
             src = Text(perm.source, style="#8b949e" if perm.source == "System" else "#58a6ff")
 
+            if not perm.path_valid:
+                app_cell = Text()
+                app_cell.append(f"  {app_disp} ", style="#c9d1d9")
+                app_cell.append("⚠", style="bold #e3b341")
+            else:
+                app_cell = Text(f"  {app_disp}", style="#c9d1d9")
+
             table.add_row(
-                f"  {app_disp}",
+                app_cell,
                 f"{perm.service_icon} {perm.service_name}",
                 perm.status_label,
                 bundle_disp,
@@ -584,13 +667,25 @@ class PermissionApp(App):
         allowed = sum(1 for p in self._visible if p.auth_value == 2)
         denied  = sum(1 for p in self._visible if p.auth_value == 0)
         limited = sum(1 for p in self._visible if p.auth_value == 3)
+        invalid = sum(1 for p in self._all if not p.path_valid)
 
         label = f"  {showing}/{total} entries" if self.filter_text else f"  {total} total entries"
+
+        if self._fetched_at:
+            ts = datetime.fromtimestamp(self._fetched_at).strftime("%H:%M:%S")
+            cache_tag = f"[dim]cached {ts}[/]" if self._from_cache else f"[dim]fetched {ts}[/]"
+        else:
+            cache_tag = ""
+
+        invalid_tag = f"   ·   [#e3b341]⚠ {invalid} missing path[/]" if invalid else ""
+
         self.query_one("#stats-bar", Static).update(
             f"{label}   ·   "
             f"[#56d364]● {allowed} allowed[/]   "
             f"[#f85149]✕ {denied} denied[/]   "
             f"[#e3b341]◐ {limited} limited[/]"
+            + invalid_tag
+            + (f"   ·   {cache_tag}" if cache_tag else "")
         )
 
     # ── navigation / detail ───────────────────────────────────────────────────
@@ -620,11 +715,16 @@ class PermissionApp(App):
             else "not supported via tccutil"
         )
 
+        if perm.path_valid:
+            path_markup = f"[#c9d1d9]{escape(perm.app_path)}[/]"
+        else:
+            path_markup = f"[#f85149]{escape(perm.app_path)}[/]  [bold #e3b341]⚠ path not found — app may be uninstalled[/]"
+
         lines = [
             f"  [#8b949e]Status      [/]  {status_markup}",
             f"  [#8b949e]App Name    [/]  [#c9d1d9]{escape(perm.app_name)}[/]",
             f"  [#8b949e]Bundle ID   [/]  [#c9d1d9]{escape(perm.bundle_id)}[/]",
-            f"  [#8b949e]App Path    [/]  [#c9d1d9]{escape(perm.app_path)}[/]",
+            f"  [#8b949e]App Path    [/]  {path_markup}",
             f"  [#8b949e]Service     [/]  [#c9d1d9]{perm.service_name}[/]  [dim]({perm.service_key})[/]",
             f"  [#8b949e]Last Set    [/]  [#c9d1d9]{perm.modified_str}[/]",
             f"  [#8b949e]Source      [/]  [#c9d1d9]{perm.source} TCC Database[/]",
@@ -658,10 +758,92 @@ class PermissionApp(App):
         else:
             self.query_one("#perm-table", DataTable).focus()
 
+    def action_filter_missing(self) -> None:
+        inp = self.query_one("#filter-input", Input)
+        if inp.value == "missing":
+            inp.value = ""
+        else:
+            inp.value = "missing"
+            self.query_one("#perm-table", DataTable).focus()
+
+    def action_delete_orphaned(self) -> None:
+        if not self._selected:
+            self.notify("Navigate to a row first", severity="warning")
+            return
+        perm = self._selected
+        if perm.path_valid:
+            self.notify("App path still exists — use r to Revoke instead", severity="warning")
+            return
+        if not perm.tccutil_service:
+            self.notify(f"Cannot remove {escape(perm.service_name)} via tccutil", severity="warning")
+            return
+
+        def on_confirm(confirmed: bool) -> None:
+            if confirmed:
+                self._do_revoke(perm)
+
+        self.push_screen(
+            ConfirmScreen(
+                "🗑  Delete Orphaned Permission",
+                f"[bold #e3b341]⚠ App path not found — likely uninstalled[/]\n\n"
+                f"Remove stale [bold]{escape(perm.service_name)}[/bold] entry for\n"
+                f"[bold]{escape(perm.app_name)}[/bold]\n"
+                f"[dim]{escape(perm.bundle_id)}[/dim]",
+                confirm_label="Yes, Delete",
+            ),
+            on_confirm,
+        )
+
+    def action_delete_all_orphaned(self) -> None:
+        stale = [p for p in self._all if not p.path_valid and p.tccutil_service]
+        if not stale:
+            self.notify("No orphaned permissions found", severity="information")
+            return
+
+        def on_confirm(confirmed: bool) -> None:
+            if not confirmed:
+                return
+            failed = []
+            for perm in stale:
+                try:
+                    result = subprocess.run(
+                        ["tccutil", "reset", perm.tccutil_service, perm.bundle_id],
+                        capture_output=True, text=True, timeout=10,
+                    )
+                    if result.returncode != 0:
+                        failed.append(perm.app_name)
+                except Exception:
+                    failed.append(perm.app_name)
+            if failed:
+                self.notify(f"Failed to remove: {', '.join(failed)}", severity="error", timeout=6)
+            else:
+                self.notify(
+                    f"✓ Removed {len(stale)} orphaned permission{'s' if len(stale) != 1 else ''}",
+                    severity="information", timeout=4,
+                )
+            self.action_reload()
+
+        skipped = [p for p in self._all if not p.path_valid and not p.tccutil_service]
+        skip_note = (
+            f"\n[dim]{len(skipped)} entries cannot be removed via tccutil and will be skipped.[/]"
+            if skipped else ""
+        )
+        self.push_screen(
+            ConfirmScreen(
+                "🗑  Delete All Orphaned Permissions",
+                f"[bold #e3b341]⚠ {len(stale)} permission{'s' if len(stale) != 1 else ''} found for apps with missing paths[/]\n\n"
+                f"These apps appear to be uninstalled or moved.\n"
+                f"All orphaned TCC entries will be removed."
+                + skip_note,
+                confirm_label=f"Yes, Delete All ({len(stale)})",
+            ),
+            on_confirm,
+        )
+
     def action_reload(self) -> None:
         _app_cache.clear()
-        self._do_load()
-        self.notify("Permissions reloaded")
+        self._do_load(force=True)
+        self.notify("Permissions reloaded — cache updated")
 
     def action_toggle_detail(self) -> None:
         panel = self.query_one("#detail-panel")
