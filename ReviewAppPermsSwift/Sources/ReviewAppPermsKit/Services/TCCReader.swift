@@ -132,7 +132,7 @@ public struct TCCReader {
             guard !serviceKey.isEmpty, !bundleID.isEmpty else { continue }
 
             let (serviceName, serviceIcon) = ServiceDefinitions.serviceMap[serviceKey]
-                ?? (serviceKey.replacingOccurrences(of: "kTCCService", with: ""), "🔒")
+                ?? (serviceKey.replacingOccurrences(of: "kTCCService", with: ""), "lock.fill")
 
             // App resolution is deferred — will be resolved by AppResolver later
             let permission = Permission(

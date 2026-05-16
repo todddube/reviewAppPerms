@@ -28,7 +28,8 @@ let package = Package(
         .executableTarget(
             name: "ReviewAppPerms",
             dependencies: ["ReviewAppPermsKit"],
-            path: "Sources/ReviewAppPerms"
+            path: "Sources/ReviewAppPerms",
+            exclude: ["Resources/Info.plist"]
         ),
         .testTarget(
             name: "ReviewAppPermsTests",

@@ -20,10 +20,10 @@ public enum ServiceDefinitions {
         "kTCCServiceContacts":                     ("Contacts",             "person.crop.circle.fill"),
         "kTCCServiceAddressBook":                  ("Contacts",             "person.crop.circle.fill"),
         "kTCCServicePhotos":                       ("Photos",               "photo.fill"),
-        "kTCCServicePhotosAdd":                    ("Add to Photos",        "photo.badge.plus"),
+        "kTCCServicePhotosAdd":                    ("Add to Photos",        "photo.circle.fill"),
         "kTCCServiceMediaLibrary":                 ("Media & Apple Music",  "music.note"),
         "kTCCServiceHealthShare":                  ("Health",               "heart.fill"),
-        "kTCCServiceHealthUpdate":                 ("Health Update",        "heart.text.square.fill"),
+        "kTCCServiceHealthUpdate":                 ("Health Update",        "cross.case.fill"),
 
         // ── Disk & Files ──────────────────────────────────────────────────────
         "kTCCServiceFullDiskAccess":               ("Full Disk Access",     "internaldrive.fill"),
@@ -39,17 +39,17 @@ public enum ServiceDefinitions {
 
         // ── Accessibility & System ────────────────────────────────────────────
         "kTCCServiceAccessibility":                ("Accessibility",        "accessibility"),
-        "kTCCServicePostEvent":                    ("Automation",           "gearshape.2.fill"),
-        "kTCCServiceAppleEvents":                  ("Automation",           "gearshape.2.fill"),
+        "kTCCServicePostEvent":                    ("Automation",           "gearshape.2"),
+        "kTCCServiceAppleEvents":                  ("Automation",           "gearshape.2"),
         "kTCCServiceDeveloperTool":                ("Developer Tools",      "hammer.fill"),
         "kTCCServiceFocus":                        ("Focus",                "moon.fill"),
         "kTCCServiceScreenTimeWebContent":         ("Screen Time",          "hourglass"),
-        "kTCCServiceSystemPolicyNetworkExtension": ("Network Extension",    "network.badge.shield.half.filled"),
+        "kTCCServiceSystemPolicyNetworkExtension": ("Network Extension",    "shield.lefthalf.filled"),
 
         // ── Location & Connectivity ───────────────────────────────────────────
         "kTCCServiceLiverpool":                    ("Location Services",    "location.fill"),
         "kTCCServiceUserTracking":                 ("App Tracking",         "eye.fill"),
-        "kTCCServiceBluetoothAlways":              ("Bluetooth",            "bluetooth"),
+        "kTCCServiceBluetoothAlways":              ("Bluetooth",            "dot.radiowaves.left.and.right"),
         "kTCCServiceLocalNetwork":                 ("Local Network",        "wifi"),
         "kTCCServiceNearbyInteraction":            ("Nearby Interactions",  "antenna.radiowaves.left.and.right"),
 
@@ -58,7 +58,7 @@ public enum ServiceDefinitions {
         "kTCCServiceWillow":                       ("Home",                 "house.fill"),
         "kTCCServiceGameCenterFriends":            ("Game Center",          "gamecontroller.fill"),
         "kTCCServiceExposureNotification":         ("Exposure Notification","person.2.wave.2.fill"),
-        "kTCCServiceShareKit":                     ("Sharing",              "square.and.arrow.up.fill"),
+        "kTCCServiceShareKit":                     ("Sharing",              "square.and.arrow.up"),
         "kTCCServiceVideoSubscriberAccount":       ("TV Provider",          "tv.fill"),
     ]
 
