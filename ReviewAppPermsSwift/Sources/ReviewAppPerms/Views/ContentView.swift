@@ -12,6 +12,7 @@ struct ContentView: View {
     @State private var showDeleteOrphanedConfirmation = false
     @State private var toastMessage: String? = nil
     @State private var toastIsError = false
+    @State private var hasAutoSized = false
 
     // MARK: - Body
 
@@ -46,12 +47,17 @@ struct ContentView: View {
                 }
             }
         }
-        .frame(minWidth: 900, minHeight: 600)
+        .frame(minWidth: 960, minHeight: 600)
         .overlay(alignment: .bottom) {
             toastOverlay
         }
         .task {
             await viewModel.loadPermissions()
+        }
+        .onChange(of: viewModel.isLoading) { loading in
+            if !loading && !viewModel.permissions.isEmpty {
+                fitWindowToColumns()
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .fullDiskAccessGranted)) { _ in
             Task { await viewModel.reload() }
@@ -462,6 +468,28 @@ struct ContentView: View {
     }
 
     // MARK: - Actions
+
+    /// Animates the window wider the first time data loads, if it's narrower than all columns need.
+    private func fitWindowToColumns() {
+        guard !hasAutoSized else { return }
+        hasAutoSized = true
+
+        let idealWidth: CGFloat = 1100
+        guard let window = NSApp.keyWindow ?? NSApp.mainWindow,
+              window.frame.width < idealWidth else { return }
+
+        var frame = window.frame
+        let delta = idealWidth - frame.width
+        // Expand from center; clamp so the window stays on-screen
+        frame.origin.x = max(0, frame.origin.x - delta / 2)
+        frame.size.width = idealWidth
+
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.28
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            window.animator().setFrame(frame, display: true)
+        }
+    }
 
     private func performRevoke(_ permission: Permission) {
         do {

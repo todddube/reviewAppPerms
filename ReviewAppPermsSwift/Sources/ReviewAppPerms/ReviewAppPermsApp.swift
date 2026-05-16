@@ -12,8 +12,9 @@ struct ReviewAppPermsApp: App {
         WindowGroup {
             AppRootView()
                 .environmentObject(appState)
-                .frame(minWidth: 900, minHeight: 600)
+                .frame(minWidth: 960, minHeight: 600)
         }
+        .defaultSize(width: 1100, height: 720)
         .commands {
             // Remove New Window / New Tab items — single-window utility
             CommandGroup(replacing: .newItem) {}
