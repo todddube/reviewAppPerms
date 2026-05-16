@@ -3,42 +3,42 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 56;
+	objectVersion = 60;
 	objects = {
 
 /* Begin PBXBuildFile section */
-		9982F458441C4191BEC28F6A /* ReviewAppPermsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26DDA1688D6F48F09BFA8A9B /* ReviewAppPermsApp.swift */; };
-		1F86AFDFC9144CE28613FAB2 /* AppInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA6FE8ECF22A4E12BDCAE59F /* AppInfo.swift */; };
-		B9D0A7783BB9435A8B86E251 /* StartupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F4CFE6475AD416F8D04456F /* StartupView.swift */; };
 		002E6ADE0B1D423CB7900BD9 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C82A886E84C4864AAF5C63E /* ContentView.swift */; };
-		68F9F435B2CB4C9CB0DE9E66 /* DetailPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 767A39C095BB4957B1D8987D /* DetailPanel.swift */; };
-		DA6D350D508046F6B2216125 /* PermissionsTableView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78A6B8E4CA6945259EDBE6D2 /* PermissionsTableView.swift */; };
-		EEC815FF2A4E4B508DF94804 /* ConfirmationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DEDE8CCDBF6459586AFA3B6 /* ConfirmationSheet.swift */; };
-		32FDB2D70B234FF2B71C05AC /* BundleIDPopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0515F4F44270438EBDF19D68 /* BundleIDPopover.swift */; };
-		E87BBC5DF12E4E82BCFA2A2B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EFC891DCEE3546B8A11E721C /* Assets.xcassets */; };
 		0E8A57369A81419B93225B89 /* ReviewAppPermsKit in Frameworks */ = {isa = PBXBuildFile; productRef = 2DEDB7850AD34C1EB14EC775 /* ReviewAppPermsKit */; };
+		1F86AFDFC9144CE28613FAB2 /* AppInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA6FE8ECF22A4E12BDCAE59F /* AppInfo.swift */; };
+		32FDB2D70B234FF2B71C05AC /* BundleIDPopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0515F4F44270438EBDF19D68 /* BundleIDPopover.swift */; };
+		68F9F435B2CB4C9CB0DE9E66 /* DetailPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 767A39C095BB4957B1D8987D /* DetailPanel.swift */; };
+		9982F458441C4191BEC28F6A /* ReviewAppPermsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26DDA1688D6F48F09BFA8A9B /* ReviewAppPermsApp.swift */; };
+		B9D0A7783BB9435A8B86E251 /* StartupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F4CFE6475AD416F8D04456F /* StartupView.swift */; };
+		DA6D350D508046F6B2216125 /* PermissionsTableView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78A6B8E4CA6945259EDBE6D2 /* PermissionsTableView.swift */; };
+		E87BBC5DF12E4E82BCFA2A2B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EFC891DCEE3546B8A11E721C /* Assets.xcassets */; };
+		EEC815FF2A4E4B508DF94804 /* ConfirmationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DEDE8CCDBF6459586AFA3B6 /* ConfirmationSheet.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		3A5F6753040A4170B458349E /* ReviewAppPerms.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ReviewAppPerms.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		65877FDD72344366B98DCFC5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		EFC891DCEE3546B8A11E721C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		81D670A96EEE41CD93A1B167 /* ReviewAppPerms.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ReviewAppPerms.entitlements; sourceTree = "<group>"; };
-		26DDA1688D6F48F09BFA8A9B /* ReviewAppPermsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewAppPermsApp.swift; sourceTree = "<group>"; };
-		EA6FE8ECF22A4E12BDCAE59F /* AppInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppInfo.swift; sourceTree = "<group>"; };
-		1F4CFE6475AD416F8D04456F /* StartupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartupView.swift; sourceTree = "<group>"; };
-		7C82A886E84C4864AAF5C63E /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
-		767A39C095BB4957B1D8987D /* DetailPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetailPanel.swift; sourceTree = "<group>"; };
-		78A6B8E4CA6945259EDBE6D2 /* PermissionsTableView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionsTableView.swift; sourceTree = "<group>"; };
-		0DEDE8CCDBF6459586AFA3B6 /* ConfirmationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfirmationSheet.swift; sourceTree = "<group>"; };
 		0515F4F44270438EBDF19D68 /* BundleIDPopover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundleIDPopover.swift; sourceTree = "<group>"; };
-		A5D7BA42D0DB460FBFC7D647 /* Permission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Permission.swift; sourceTree = "<group>"; };
-		76FE3288A28E4033A636CD41 /* ServiceDefinitions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceDefinitions.swift; sourceTree = "<group>"; };
+		0DEDE8CCDBF6459586AFA3B6 /* ConfirmationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfirmationSheet.swift; sourceTree = "<group>"; };
+		1F4CFE6475AD416F8D04456F /* StartupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartupView.swift; sourceTree = "<group>"; };
+		26DDA1688D6F48F09BFA8A9B /* ReviewAppPermsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewAppPermsApp.swift; sourceTree = "<group>"; };
 		36D030BEA86C4ABF80F14870 /* AppResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppResolver.swift; sourceTree = "<group>"; };
+		3A5F6753040A4170B458349E /* ReviewAppPerms.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ReviewAppPerms.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		554D4BF1CB1B4C64BC7924CC /* PermissionCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionCache.swift; sourceTree = "<group>"; };
-		DDCEA40ADAEA4300A21459C0 /* PermissionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionManager.swift; sourceTree = "<group>"; };
+		65877FDD72344366B98DCFC5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		767A39C095BB4957B1D8987D /* DetailPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetailPanel.swift; sourceTree = "<group>"; };
+		76FE3288A28E4033A636CD41 /* ServiceDefinitions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceDefinitions.swift; sourceTree = "<group>"; };
+		78A6B8E4CA6945259EDBE6D2 /* PermissionsTableView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionsTableView.swift; sourceTree = "<group>"; };
 		7A2C39B0C514430193D869C1 /* TCCReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TCCReader.swift; sourceTree = "<group>"; };
+		7C82A886E84C4864AAF5C63E /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		81D670A96EEE41CD93A1B167 /* ReviewAppPerms.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ReviewAppPerms.entitlements; sourceTree = "<group>"; };
+		A5D7BA42D0DB460FBFC7D647 /* Permission.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Permission.swift; sourceTree = "<group>"; };
 		BC8EE5F22BF04DF1883313B0 /* PermissionsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionsViewModel.swift; sourceTree = "<group>"; };
+		DDCEA40ADAEA4300A21459C0 /* PermissionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionManager.swift; sourceTree = "<group>"; };
+		EA6FE8ECF22A4E12BDCAE59F /* AppInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppInfo.swift; sourceTree = "<group>"; };
+		EFC891DCEE3546B8A11E721C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -53,24 +53,14 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		244BF90585A24C7A8CB271BF = {
+		02601BA869F9412E842289DD /* ReviewAppPerms */ = {
 			isa = PBXGroup;
 			children = (
-				42D51C8D95B14BC0869F4E28 /* ReviewAppPerms */,
-				638FE49CD8BC4A40B717B1A6 /* ReviewAppPermsKit */,
-				02601BA869F9412E842289DD /* AppResources */,
-				B393C98E2FE448D0A5EE30FA /* Products */,
+				65877FDD72344366B98DCFC5 /* Info.plist */,
+				EFC891DCEE3546B8A11E721C /* Assets.xcassets */,
+				81D670A96EEE41CD93A1B167 /* ReviewAppPerms.entitlements */,
 			);
-			sourceTree = "<group>";
-		};
-		42D51C8D95B14BC0869F4E28 /* ReviewAppPerms */ = {
-			isa = PBXGroup;
-			children = (
-				26DDA1688D6F48F09BFA8A9B /* ReviewAppPermsApp.swift */,
-				EA6FE8ECF22A4E12BDCAE59F /* AppInfo.swift */,
-				0AD4C3809D0C4DB794B6572E /* Views */,
-			);
-			path = Sources/ReviewAppPerms;
+			path = ReviewAppPerms;
 			sourceTree = SOURCE_ROOT;
 		};
 		0AD4C3809D0C4DB794B6572E /* Views */ = {
@@ -86,14 +76,24 @@
 			path = Views;
 			sourceTree = "<group>";
 		};
-		638FE49CD8BC4A40B717B1A6 /* ReviewAppPermsKit */ = {
+		244BF90585A24C7A8CB271BF = {
 			isa = PBXGroup;
 			children = (
-				4A97387D51BE4E45845E5EE4 /* Models */,
-				B129C44CED744ED1802C1EF2 /* Services */,
-				6549A7BFEA8949CCBA506E85 /* ViewModels */,
+				42D51C8D95B14BC0869F4E28 /* Sources/ReviewAppPerms */,
+				638FE49CD8BC4A40B717B1A6 /* Sources/ReviewAppPermsKit */,
+				02601BA869F9412E842289DD /* ReviewAppPerms */,
+				B393C98E2FE448D0A5EE30FA /* Products */,
 			);
-			path = Sources/ReviewAppPermsKit;
+			sourceTree = "<group>";
+		};
+		42D51C8D95B14BC0869F4E28 /* Sources/ReviewAppPerms */ = {
+			isa = PBXGroup;
+			children = (
+				26DDA1688D6F48F09BFA8A9B /* ReviewAppPermsApp.swift */,
+				EA6FE8ECF22A4E12BDCAE59F /* AppInfo.swift */,
+				0AD4C3809D0C4DB794B6572E /* Views */,
+			);
+			path = Sources/ReviewAppPerms;
 			sourceTree = SOURCE_ROOT;
 		};
 		4A97387D51BE4E45845E5EE4 /* Models */ = {
@@ -103,6 +103,24 @@
 				76FE3288A28E4033A636CD41 /* ServiceDefinitions.swift */,
 			);
 			path = Models;
+			sourceTree = "<group>";
+		};
+		638FE49CD8BC4A40B717B1A6 /* Sources/ReviewAppPermsKit */ = {
+			isa = PBXGroup;
+			children = (
+				4A97387D51BE4E45845E5EE4 /* Models */,
+				B129C44CED744ED1802C1EF2 /* Services */,
+				6549A7BFEA8949CCBA506E85 /* ViewModels */,
+			);
+			path = Sources/ReviewAppPermsKit;
+			sourceTree = SOURCE_ROOT;
+		};
+		6549A7BFEA8949CCBA506E85 /* ViewModels */ = {
+			isa = PBXGroup;
+			children = (
+				BC8EE5F22BF04DF1883313B0 /* PermissionsViewModel.swift */,
+			);
+			path = ViewModels;
 			sourceTree = "<group>";
 		};
 		B129C44CED744ED1802C1EF2 /* Services */ = {
@@ -115,24 +133,6 @@
 			);
 			path = Services;
 			sourceTree = "<group>";
-		};
-		6549A7BFEA8949CCBA506E85 /* ViewModels */ = {
-			isa = PBXGroup;
-			children = (
-				BC8EE5F22BF04DF1883313B0 /* PermissionsViewModel.swift */,
-			);
-			path = ViewModels;
-			sourceTree = "<group>";
-		};
-		02601BA869F9412E842289DD /* AppResources */ = {
-			isa = PBXGroup;
-			children = (
-				65877FDD72344366B98DCFC5 /* Info.plist */,
-				EFC891DCEE3546B8A11E721C /* Assets.xcassets */,
-				81D670A96EEE41CD93A1B167 /* ReviewAppPerms.entitlements */,
-			);
-			path = ReviewAppPerms;
-			sourceTree = SOURCE_ROOT;
 		};
 		B393C98E2FE448D0A5EE30FA /* Products */ = {
 			isa = PBXGroup;
@@ -231,6 +231,78 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
+		0E2E139DC8B84145A426C97F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		4BC7D5007DE2464797ED583B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = ReviewAppPerms/ReviewAppPerms.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ReviewAppPerms/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 1.0.0;
+				OTHER_LDFLAGS = "-lsqlite3";
+				PRODUCT_BUNDLE_IDENTIFIER = com.todddube.ReviewAppPerms;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C212E4C885F844C1929EA6DA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = ReviewAppPerms/ReviewAppPerms.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ReviewAppPerms/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 1.0.0;
+				OTHER_LDFLAGS = "-lsqlite3";
+				PRODUCT_BUNDLE_IDENTIFIER = com.todddube.ReviewAppPerms;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
 		E32D0463964C46E9A2CAA195 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -253,76 +325,6 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
 			name = Debug;
-		};
-		0E2E139DC8B84145A426C97F /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ALWAYS_SEARCH_USER_PATHS = NO;
-				CLANG_ENABLE_MODULES = YES;
-				CLANG_ENABLE_OBJC_ARC = YES;
-				COPY_PHASE_STRIP = NO;
-				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				ENABLE_NS_ASSERTIONS = NO;
-				GCC_NO_COMMON_BLOCKS = YES;
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				SDKROOT = macosx;
-				SWIFT_COMPILATION_MODE = wholemodule;
-				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				VALIDATE_PRODUCT = YES;
-			};
-			name = Release;
-		};
-		C212E4C885F844C1929EA6DA /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = ReviewAppPerms/ReviewAppPerms.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
-				ENABLE_HARDENED_RUNTIME = YES;
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = ReviewAppPerms/Info.plist;
-				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 1.0.0;
-				OTHER_LDFLAGS = "-lsqlite3";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.todddube.ReviewAppPerms";
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = macosx;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
-				DEBUG_INFORMATION_FORMAT = dwarf;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
-				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-			};
-			name = Debug;
-		};
-		4BC7D5007DE2464797ED583B /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = ReviewAppPerms/ReviewAppPerms.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
-				ENABLE_HARDENED_RUNTIME = YES;
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = ReviewAppPerms/Info.plist;
-				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				MARKETING_VERSION = 1.0.0;
-				OTHER_LDFLAGS = "-lsqlite3";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.todddube.ReviewAppPerms";
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = macosx;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
-				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				VALIDATE_PRODUCT = YES;
-			};
-			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
@@ -350,7 +352,7 @@
 /* Begin XCLocalSwiftPackageReference section */
 		F3C21EB0BF6449E99C8B8682 /* XCLocalSwiftPackageReference "." */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = ".";
+			relativePath = .;
 		};
 /* End XCLocalSwiftPackageReference section */
 
@@ -361,7 +363,6 @@
 			productName = ReviewAppPermsKit;
 		};
 /* End XCSwiftPackageProductDependency section */
-
 	};
 	rootObject = 076A049C6DDE41C080CC308A /* Project object */;
 }

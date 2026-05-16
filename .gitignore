@@ -3,18 +3,6 @@
 .AppleDouble
 .LSOverride
 
-# Python (legacy tool)
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
-.Python
-*.egg-info/
-dist/
-build/
-.venv/
-venv/
-
 # Swift / Xcode
 .build/
 *.o
@@ -23,7 +11,8 @@ venv/
 DerivedData/
 *.xcuserstate
 xcuserdata/
-.swiftpm/xcode/xcuserdata/
-
-# Xcode workspace state (auto-generated, not useful in version control)
-ReviewAppPermsSwift/.swiftpm/xcode/package.xcworkspace/xcuserdata/
+*.xcuserdatad/
+.swiftpm/
+# Python cache
+__pycache__/
+*.pyc
