@@ -29,8 +29,9 @@ struct DetailPanel: View {
 
     private var headerBar: some View {
         HStack(spacing: 8) {
-            Text(permission.serviceIcon)
+            Image(systemName: permission.serviceIcon)
                 .font(.title3)
+                .foregroundStyle(.secondary)
             Text(permission.appName)
                 .fontWeight(.semibold)
             Image(systemName: "arrow.right")

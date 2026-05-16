@@ -12,7 +12,7 @@ struct PermissionsTableView: View {
     var body: some View {
         Table(permissions, selection: $selection, sortOrder: $sortOrder) {
 
-            // App Name column — shows ⚠ badge for orphaned entries
+            // App Name — ⚠ badge when path is missing
             TableColumn("App Name", value: \.appName) { perm in
                 HStack(spacing: 4) {
                     Text(perm.appName)
@@ -27,23 +27,26 @@ struct PermissionsTableView: View {
             }
             .width(min: 130, ideal: 180)
 
-            // Service column — icon + name
+            // Service — colored SF Symbol + name
             TableColumn("Service", value: \.serviceName) { perm in
-                HStack(spacing: 4) {
-                    Text(perm.serviceIcon)
+                HStack(spacing: 5) {
+                    Image(systemName: perm.serviceIcon)
+                        .foregroundStyle(serviceIconColor(perm.serviceKey))
+                        .font(.system(size: 12, weight: .semibold))
+                        .frame(width: 16, alignment: .center)
                     Text(perm.serviceName)
                         .lineLimit(1)
                 }
             }
-            .width(min: 120, ideal: 160)
+            .width(min: 130, ideal: 170)
 
-            // Status column — coloured indicator
+            // Status — animated badge
             TableColumn("Status") { perm in
-                statusLabel(for: perm)
+                AnimatedStatusBadge(status: perm.authStatus)
             }
-            .width(min: 80, ideal: 90)
+            .width(min: 85, ideal: 95)
 
-            // Bundle ID / path column
+            // Bundle ID
             TableColumn("Bundle ID", value: \.bundleID) { perm in
                 Text(perm.bundleID)
                     .lineLimit(1)
@@ -52,7 +55,7 @@ struct PermissionsTableView: View {
             }
             .width(min: 160, ideal: 260)
 
-            // Last modified column
+            // Last modified
             TableColumn("Modified", value: \.modifiedString) { perm in
                 Text(perm.modifiedString)
                     .foregroundStyle(.secondary)
@@ -60,10 +63,10 @@ struct PermissionsTableView: View {
             }
             .width(min: 110, ideal: 130)
 
-            // Source column — "User" in blue, "System" in gray
+            // Source — User in accent, System in secondary
             TableColumn("Source", value: \.source) { perm in
                 Text(perm.source)
-                    .foregroundStyle(perm.source == "System" ? Color.secondary : Color.blue)
+                    .foregroundStyle(perm.source == "System" ? Color.secondary : Color.accentColor)
                     .fontWeight(perm.source == "User" ? .medium : .regular)
             }
             .width(min: 55, ideal: 65)
@@ -73,35 +76,140 @@ struct PermissionsTableView: View {
         }
     }
 
-    // MARK: - Helpers
+    // MARK: - Service icon color
+
+    /// Returns a semantic color for the service icon based on privacy sensitivity category.
+    private func serviceIconColor(_ key: String) -> Color {
+        switch key {
+        // High-sensitivity sensors
+        case "kTCCServiceCamera", "kTCCServiceMicrophone",
+             "kTCCServiceScreenCapture", "kTCCServiceListenEvent":
+            return .red
+        // Disk access
+        case "kTCCServiceFullDiskAccess", "kTCCServiceSystemPolicyAllFiles",
+             "kTCCServiceSystemPolicySysAdminFiles":
+            return .orange
+        // Personal / calendar / contacts
+        case "kTCCServiceCalendar", "kTCCServiceReminders",
+             "kTCCServiceContacts", "kTCCServiceAddressBook":
+            return .blue
+        // Photos & media
+        case "kTCCServicePhotos", "kTCCServicePhotosAdd", "kTCCServiceMediaLibrary":
+            return .pink
+        // Health
+        case "kTCCServiceHealthShare", "kTCCServiceHealthUpdate":
+            return Color(red: 1.0, green: 0.18, blue: 0.33)
+        // Location & tracking
+        case "kTCCServiceLiverpool", "kTCCServiceUserTracking",
+             "kTCCServiceNearbyInteraction":
+            return .teal
+        // Connectivity
+        case "kTCCServiceBluetoothAlways", "kTCCServiceLocalNetwork":
+            return Color(red: 0.0, green: 0.6, blue: 1.0)
+        // Intelligence
+        case "kTCCServiceSiri", "kTCCServiceSpeechRecognition":
+            return .purple
+        // Home
+        case "kTCCServiceWillow":
+            return .yellow
+        // Focus, system, entertainment
+        case "kTCCServiceFocus":
+            return .indigo
+        case "kTCCServiceGameCenterFriends":
+            return .green
+        default:
+            return .secondary
+        }
+    }
+}
+
+// MARK: - AnimatedStatusBadge
+
+/// Per-row status indicator. "Allowed" rows show a continuous breathing pulse;
+/// "Denied" and "Limited" use static glyphs with their semantic color.
+private struct AnimatedStatusBadge: View {
+
+    let status: Permission.AuthStatus
+    @State private var pulse = false
+
+    var body: some View {
+        HStack(spacing: 5) {
+            indicator
+            Text(label)
+                .font(.callout.weight(.medium))
+        }
+        .foregroundStyle(color)
+        .onAppear { startPulse() }
+    }
+
+    // MARK: - Indicator glyph
 
     @ViewBuilder
-    private func statusLabel(for perm: Permission) -> some View {
-        switch perm.authStatus {
+    private var indicator: some View {
+        switch status {
         case .allowed:
-            Label {
-                Text("Allowed").fontWeight(.medium)
-            } icon: {
-                Image(systemName: "circle.fill").font(.system(size: 8))
+            ZStack {
+                // Outer ring — fades in/out
+                Circle()
+                    .stroke(Color.green.opacity(pulse ? 0.0 : 0.45), lineWidth: 1.5)
+                    .frame(width: 13, height: 13)
+                    .scaleEffect(pulse ? 1.8 : 1.0)
+                // Solid core
+                Circle()
+                    .fill(Color.green)
+                    .frame(width: 8, height: 8)
             }
-            .foregroundStyle(Color.green)
+            .frame(width: 16, height: 16)
+
         case .denied:
-            Label {
-                Text("Denied").fontWeight(.medium)
-            } icon: {
-                Image(systemName: "xmark").font(.system(size: 9))
-            }
-            .foregroundStyle(Color.red)
+            Image(systemName: "xmark.circle.fill")
+                .font(.system(size: 11, weight: .bold))
+
         case .limited:
-            Label {
-                Text("Limited").fontWeight(.medium)
-            } icon: {
-                Image(systemName: "circle.lefthalf.filled").font(.system(size: 8))
-            }
-            .foregroundStyle(Color.yellow)
+            Image(systemName: "minus.circle.fill")
+                .font(.system(size: 11))
+                .opacity(pulse ? 0.55 : 1.0)
+
         case .unknown:
-            Text("Unknown")
-                .foregroundStyle(.secondary)
+            Image(systemName: "questionmark.circle")
+                .font(.system(size: 11))
+        }
+    }
+
+    // MARK: - Metadata
+
+    private var label: String {
+        switch status {
+        case .allowed: return "Allowed"
+        case .denied:  return "Denied"
+        case .limited: return "Limited"
+        case .unknown: return "Unknown"
+        }
+    }
+
+    private var color: Color {
+        switch status {
+        case .allowed: return .green
+        case .denied:  return .red
+        case .limited: return .orange
+        case .unknown: return .secondary
+        }
+    }
+
+    // MARK: - Animation
+
+    private func startPulse() {
+        switch status {
+        case .allowed:
+            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: false)) {
+                pulse = true
+            }
+        case .limited:
+            withAnimation(.easeInOut(duration: 2.0).repeatForever(autoreverses: true)) {
+                pulse = true
+            }
+        default:
+            break
         }
     }
 }
