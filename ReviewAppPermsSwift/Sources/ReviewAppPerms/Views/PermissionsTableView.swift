@@ -8,6 +8,8 @@ struct PermissionsTableView: View {
     @Binding var selection: Permission.ID?
 
     @State private var sortOrder = [KeyPathComparator(\Permission.appName)]
+    @State private var popoverBundleID: String? = nil
+    @State private var showingPopover = false
 
     var body: some View {
         Table(permissions, selection: $selection, sortOrder: $sortOrder) {
@@ -46,12 +48,19 @@ struct PermissionsTableView: View {
             }
             .width(min: 85, ideal: 95)
 
-            // Bundle ID
+            // Bundle ID — click to open lookup popover
             TableColumn("Bundle ID", value: \.bundleID) { perm in
-                Text(perm.bundleID)
-                    .lineLimit(1)
-                    .font(.system(.body, design: .monospaced))
-                    .foregroundStyle(.secondary)
+                BundleIDCell(
+                    bundleID: perm.bundleID,
+                    isPopoverShown: popoverBundleID == perm.bundleID && showingPopover
+                ) {
+                    if popoverBundleID == perm.bundleID && showingPopover {
+                        showingPopover = false
+                    } else {
+                        popoverBundleID = perm.bundleID
+                        showingPopover = true
+                    }
+                }
             }
             .width(min: 160, ideal: 260)
 
@@ -119,6 +128,34 @@ struct PermissionsTableView: View {
             return .green
         default:
             return .secondary
+        }
+    }
+}
+
+// MARK: - BundleIDCell
+
+/// Tappable Bundle ID label that anchors the lookup popover.
+private struct BundleIDCell: View {
+    let bundleID: String
+    let isPopoverShown: Bool
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: 4) {
+                Text(bundleID)
+                    .lineLimit(1)
+                    .font(.system(.body, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                Image(systemName: "info.circle")
+                    .font(.caption)
+                    .foregroundStyle(isPopoverShown ? Color.accentColor : Color.secondary.opacity(0.5))
+            }
+        }
+        .buttonStyle(.plain)
+        .help("Click to look up this bundle ID")
+        .popover(isPresented: .constant(isPopoverShown), arrowEdge: .bottom) {
+            BundleIDPopover(bundleID: bundleID)
         }
     }
 }
