@@ -1,5 +1,4 @@
 import SwiftUI
-import ReviewAppPermsKit
 
 /// Expandable detail panel shown below the table when a permission row is selected.
 struct DetailPanel: View {

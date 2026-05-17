@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
     <!-- No extra entitlements required. Full Disk Access is granted by the user
-         via System Settings → Privacy & Security → Full Disk Access. -->
+         via System Settings > Privacy & Security > Full Disk Access. -->
 </dict>
 </plist>

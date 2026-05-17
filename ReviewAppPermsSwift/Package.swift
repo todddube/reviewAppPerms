@@ -8,32 +8,31 @@ let package = Package(
     ],
     products: [
         .library(
-            name: "ReviewAppPermsKit",
-            targets: ["ReviewAppPermsKit"]
-        ),
-        .executable(
             name: "ReviewAppPerms",
             targets: ["ReviewAppPerms"]
+        ),
+        .executable(
+            name: "ReviewAppPermsApp",
+            targets: ["ReviewAppPermsApp"]
         ),
     ],
     targets: [
         .target(
-            name: "ReviewAppPermsKit",
+            name: "ReviewAppPerms",
             dependencies: [],
-            path: "Sources/ReviewAppPermsKit",
+            path: "Sources/ReviewAppPerms",
             linkerSettings: [
                 .linkedLibrary("sqlite3")
             ]
         ),
         .executableTarget(
-            name: "ReviewAppPerms",
-            dependencies: ["ReviewAppPermsKit"],
-            path: "Sources/ReviewAppPerms",
-            exclude: ["Resources/Info.plist"]
+            name: "ReviewAppPermsApp",
+            dependencies: ["ReviewAppPerms"],
+            path: "Sources/ReviewAppPermsApp"
         ),
         .testTarget(
             name: "ReviewAppPermsTests",
-            dependencies: ["ReviewAppPermsKit"],
+            dependencies: ["ReviewAppPerms"],
             path: "Tests/ReviewAppPermsTests"
         ),
     ]

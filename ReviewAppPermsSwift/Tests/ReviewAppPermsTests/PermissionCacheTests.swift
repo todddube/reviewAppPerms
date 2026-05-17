@@ -1,5 +1,5 @@
 import XCTest
-@testable import ReviewAppPermsKit
+@testable import ReviewAppPerms
 
 final class PermissionCacheTests: XCTestCase {
 

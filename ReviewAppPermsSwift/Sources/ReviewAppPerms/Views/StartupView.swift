@@ -3,12 +3,14 @@ import AppKit
 
 /// Shown on every launch (and via Help > About). Displays app identity,
 /// purpose, version/author, and the live status of each required system permission.
-struct StartupView: View {
+public struct StartupView: View {
+
+    public init() {}
 
     @Environment(\.dismiss) private var dismiss
     @State private var hasFullDiskAccess = false
 
-    var body: some View {
+    public var body: some View {
         VStack(spacing: 0) {
             headerSection
             Divider()
@@ -161,7 +163,7 @@ struct PermissionStatusButton: View {
 
     private var tintColor: Color { isGranted ? .green : .orange }
 
-    var body: some View {
+    public var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: icon)

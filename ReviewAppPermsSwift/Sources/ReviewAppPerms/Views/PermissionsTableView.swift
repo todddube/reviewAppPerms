@@ -1,13 +1,12 @@
 import SwiftUI
-import ReviewAppPermsKit
 
 /// Displays the permission list in a sortable, selectable `Table`.
 struct PermissionsTableView: View {
 
     @Binding var permissions: [Permission]
     @Binding var selection: Permission.ID?
+    @Binding var sortOrder: [KeyPathComparator<Permission>]
 
-    @State private var sortOrder = [KeyPathComparator(\Permission.appName)]
     @State private var popoverBundleID: String? = nil
     @State private var showingPopover = false
 
@@ -60,7 +59,8 @@ struct PermissionsTableView: View {
                             popoverBundleID = perm.bundleID
                             showingPopover = true
                         }
-                    }
+                    },
+                    onDismiss: { showingPopover = false }
                 )
             }
             .width(min: 160, ideal: 260)
@@ -83,7 +83,10 @@ struct PermissionsTableView: View {
             .width(min: 55, ideal: 65)
         }
         .onChange(of: sortOrder) { newOrder in
-            permissions.sort(using: newOrder)
+            // Defer to break the NSTableView delegate reentrancy cycle
+            DispatchQueue.main.async {
+                permissions.sort(using: newOrder)
+            }
         }
         // Dismiss the popover whenever the selected row changes
         .onChange(of: selection) { _ in
@@ -146,6 +149,7 @@ private struct BundleIDCell: View {
     let bundleID: String
     let isPopoverShown: Bool
     let onIconTap: () -> Void
+    let onDismiss: () -> Void
 
     var body: some View {
         HStack(spacing: 4) {
@@ -162,7 +166,13 @@ private struct BundleIDCell: View {
             }
             .buttonStyle(.plain)
             .help("Look up this bundle ID")
-            .popover(isPresented: .constant(isPopoverShown), arrowEdge: .bottom) {
+            .popover(
+                isPresented: Binding(
+                    get: { isPopoverShown },
+                    set: { if !$0 { onDismiss() } }
+                ),
+                arrowEdge: .bottom
+            ) {
                 BundleIDPopover(bundleID: bundleID)
             }
         }
@@ -245,17 +255,22 @@ private struct AnimatedStatusBadge: View {
     // MARK: - Animation
 
     private func startPulse() {
-        switch status {
-        case .allowed:
-            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: false)) {
-                pulse = true
+        // Defer to the next run-loop cycle so the animation state change doesn't
+        // fire inside NSTableView's cell-rendering delegate pass (avoids the
+        // "reentrant operation" warning).
+        DispatchQueue.main.async {
+            switch status {
+            case .allowed:
+                withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: false)) {
+                    pulse = true
+                }
+            case .limited:
+                withAnimation(.easeInOut(duration: 2.0).repeatForever(autoreverses: true)) {
+                    pulse = true
+                }
+            default:
+                break
             }
-        case .limited:
-            withAnimation(.easeInOut(duration: 2.0).repeatForever(autoreverses: true)) {
-                pulse = true
-            }
-        default:
-            break
         }
     }
 }

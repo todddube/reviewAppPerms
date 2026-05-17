@@ -1,6 +1,10 @@
 import SwiftUI
 import AppKit
-import ReviewAppPermsKit
+// In a SwiftPM build ReviewAppPerms is a separate library module; in the
+// standalone Xcode build all sources share one module so no import is needed.
+#if SWIFT_PACKAGE
+import ReviewAppPerms
+#endif
 
 @main
 struct ReviewAppPermsApp: App {
@@ -84,9 +88,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ctx.clip()
 
             let colors = [NSColor.systemBlue.cgColor, NSColor.systemIndigo.cgColor] as CFArray
-            let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
-                                     colors: colors,
-                                     locations: [0, 1])!
+            guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                                            colors: colors,
+                                            locations: [0, 1]) else { return false }
             ctx.drawLinearGradient(
                 gradient,
                 start: CGPoint(x: inset.minX, y: inset.maxY),

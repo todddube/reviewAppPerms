@@ -62,13 +62,17 @@ public struct Permission: Identifiable, Codable, Hashable {
         return FileManager.default.fileExists(atPath: appPath)
     }
 
+    private static let modifiedFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        return f
+    }()
+
     /// Formatted date string for display (e.g. "2024-01-15 14:30")
     public var modifiedString: String {
         guard lastModified > 0 else { return "—" }
         let date = Date(timeIntervalSince1970: TimeInterval(lastModified))
-        let fmt = DateFormatter()
-        fmt.dateFormat = "yyyy-MM-dd HH:mm"
-        return fmt.string(from: date)
+        return Self.modifiedFormatter.string(from: date)
     }
 
     /// The tccutil service name for this permission, if supported.

@@ -1,373 +1,385 @@
 #!/usr/bin/env python3
 """
-Generates ReviewAppPerms.xcodeproj alongside the existing Package.swift.
-Run once from ReviewAppPermsSwift/:  python3 generate_xcodeproj.py
+Generates ReviewAppPerms.xcodeproj — a standalone single-target macOS app.
+
+All Swift source files are compiled directly by the Xcode target; no local
+Swift Package dependency is used in Xcode (Package.swift remains intact for
+`swift build` / `swift test` on the command line).
+
+Run from ReviewAppPermsSwift/:  python3 generate_xcodeproj.py
 """
 
-import os, uuid, textwrap
-
-# ── UUID helpers ──────────────────────────────────────────────────────────────
+import os, uuid
 
 def uid():
     return uuid.uuid4().hex.upper()[:24]
 
-# All IDs produced once and reused consistently throughout the file.
-IDS = {k: uid() for k in [
-    "PROJECT",
-    "APP_TARGET",
+# ── Source file manifest ───────────────────────────────────────────────────────
+# (SOURCE_ROOT-relative path, ref-id-key, buildfile-id-key)
+
+ALL_SOURCES = [
+    ("Sources/ReviewAppPermsApp/ReviewAppPermsApp.swift",          "REF_APP",       "BF_APP"),
+    ("Sources/ReviewAppPerms/AppInfo.swift",                       "REF_APPINFO",   "BF_APPINFO"),
+    # Views
+    ("Sources/ReviewAppPerms/Views/StartupView.swift",             "REF_STARTUP",   "BF_STARTUP"),
+    ("Sources/ReviewAppPerms/Views/ContentView.swift",             "REF_CONTENT",   "BF_CONTENT"),
+    ("Sources/ReviewAppPerms/Views/DetailPanel.swift",             "REF_DETAIL",    "BF_DETAIL"),
+    ("Sources/ReviewAppPerms/Views/PermissionsTableView.swift",    "REF_TABLE",     "BF_TABLE"),
+    ("Sources/ReviewAppPerms/Views/ConfirmationSheet.swift",       "REF_CONFIRM",   "BF_CONFIRM"),
+    ("Sources/ReviewAppPerms/Views/BundleIDPopover.swift",         "REF_BUNDLE",    "BF_BUNDLE"),
+    # Models
+    ("Sources/ReviewAppPerms/Models/Permission.swift",             "REF_PERM",      "BF_PERM"),
+    ("Sources/ReviewAppPerms/Models/ServiceDefinitions.swift",     "REF_SVCDEF",    "BF_SVCDEF"),
+    # Services
+    ("Sources/ReviewAppPerms/Services/AppResolver.swift",          "REF_RESOLVER",  "BF_RESOLVER"),
+    ("Sources/ReviewAppPerms/Services/PermissionCache.swift",      "REF_CACHE",     "BF_CACHE"),
+    ("Sources/ReviewAppPerms/Services/PermissionManager.swift",    "REF_MANAGER",   "BF_MANAGER"),
+    ("Sources/ReviewAppPerms/Services/TCCReader.swift",            "REF_READER",    "BF_READER"),
+    # ViewModels
+    ("Sources/ReviewAppPerms/ViewModels/PermissionsViewModel.swift","REF_VIEWMODEL","BF_VIEWMODEL"),
+]
+
+# ── Stable UUIDs ───────────────────────────────────────────────────────────────
+
+ID_KEYS = [
+    "PROJECT", "APP_TARGET",
     "SOURCES_PHASE", "RESOURCES_PHASE", "FRAMEWORKS_PHASE",
     "PROJ_CFG_LIST", "TARGET_CFG_LIST",
     "PROJ_DEBUG", "PROJ_RELEASE",
     "TARGET_DEBUG", "TARGET_RELEASE",
     "MAIN_GROUP", "APP_SRC_GROUP", "VIEWS_GROUP",
-    "KIT_GROUP", "KIT_MODELS_GROUP", "KIT_SVC_GROUP", "KIT_VM_GROUP",
+    "MODELS_GROUP", "SERVICES_GROUP", "VIEWMODELS_GROUP",
     "APP_RES_GROUP", "PRODUCTS_GROUP",
     "APP_PRODUCT",
-    # Resources
     "REF_INFO_PLIST", "REF_ASSETS", "BF_ASSETS", "REF_ENTITLEMENTS",
-    # App source files
-    "REF_APP",      "BF_APP",
-    "REF_APPINFO",  "BF_APPINFO",
-    "REF_STARTUP",  "BF_STARTUP",
-    "REF_CONTENT",  "BF_CONTENT",
-    "REF_DETAIL",   "BF_DETAIL",
-    "REF_TABLE",    "BF_TABLE",
-    "REF_CONFIRM",  "BF_CONFIRM",
-    "REF_BUNDLE",   "BF_BUNDLE",
-    # Kit source files (file refs only — compiled via local Swift package)
-    "REF_PERM",
-    "REF_SVCDEF",
-    "REF_RESOLVER",
-    "REF_CACHE",
-    "REF_MANAGER",
-    "REF_READER",
-    "REF_VIEWMODEL",
-    # Local Swift package reference + product dependency
-    "LOCAL_PKG_REF",
-    "PKG_PRODUCT_DEP",
-    "PKG_PRODUCT_BF",
-]}
+] + [k for _, k, _ in ALL_SOURCES] + [bf for _, _, bf in ALL_SOURCES]
 
-I = IDS  # shorthand
+I = {k: uid() for k in ID_KEYS}
 
-# ── Source file manifest ──────────────────────────────────────────────────────
-# (path from SOURCE_ROOT, file-ref ID, build-file ID, group-key)
 
-APP_SOURCES = [
-    ("Sources/ReviewAppPerms/ReviewAppPermsApp.swift",            "REF_APP",      "BF_APP"),
-    ("Sources/ReviewAppPerms/AppInfo.swift",                      "REF_APPINFO",  "BF_APPINFO"),
-    ("Sources/ReviewAppPerms/Views/StartupView.swift",            "REF_STARTUP",  "BF_STARTUP"),
-    ("Sources/ReviewAppPerms/Views/ContentView.swift",            "REF_CONTENT",  "BF_CONTENT"),
-    ("Sources/ReviewAppPerms/Views/DetailPanel.swift",            "REF_DETAIL",   "BF_DETAIL"),
-    ("Sources/ReviewAppPerms/Views/PermissionsTableView.swift",   "REF_TABLE",    "BF_TABLE"),
-    ("Sources/ReviewAppPerms/Views/ConfirmationSheet.swift",      "REF_CONFIRM",  "BF_CONFIRM"),
-    ("Sources/ReviewAppPerms/Views/BundleIDPopover.swift",        "REF_BUNDLE",   "BF_BUNDLE"),
-]
+# ── Helpers ────────────────────────────────────────────────────────────────────
 
-KIT_SOURCES = [
-    ("Sources/ReviewAppPermsKit/Models/Permission.swift",                       "REF_PERM",     "BF_PERM"),
-    ("Sources/ReviewAppPermsKit/Models/ServiceDefinitions.swift",               "REF_SVCDEF",   "BF_SVCDEF"),
-    ("Sources/ReviewAppPermsKit/Services/AppResolver.swift",                    "REF_RESOLVER", "BF_RESOLVER"),
-    ("Sources/ReviewAppPermsKit/Services/PermissionCache.swift",                "REF_CACHE",    "BF_CACHE"),
-    ("Sources/ReviewAppPermsKit/Services/PermissionManager.swift",              "REF_MANAGER",  "BF_MANAGER"),
-    ("Sources/ReviewAppPermsKit/Services/TCCReader.swift",                      "REF_READER",   "BF_READER"),
-    ("Sources/ReviewAppPermsKit/ViewModels/PermissionsViewModel.swift",         "REF_VIEWMODEL","BF_VIEWMODEL"),
-]
+def group_sources(fragment):
+    """Return (ref_key, basename) pairs for sources whose path contains /fragment/."""
+    return [(rk, os.path.basename(p)) for p, rk, _ in ALL_SOURCES if f"/{fragment}/" in p]
 
-ALL_SOURCES = APP_SOURCES + KIT_SOURCES
-
-# ── Template ──────────────────────────────────────────────────────────────────
 
 def pbxproj():
-    # PBXBuildFile entries — only app sources + assets + package product
+    # PBXBuildFile ─────────────────────────────────────────────────────────────
     build_files = ""
-    for path, ref_k, bf_k in APP_SOURCES:
+    for path, rk, bk in ALL_SOURCES:
         name = os.path.basename(path)
-        build_files += f'\t\t{I[bf_k]} /* {name} in Sources */ = {{isa = PBXBuildFile; fileRef = {I[ref_k]} /* {name} */; }};\n'
+        build_files += f'\t\t{I[bk]} /* {name} in Sources */ = {{isa = PBXBuildFile; fileRef = {I[rk]} /* {name} */; }};\n'
     build_files += f'\t\t{I["BF_ASSETS"]} /* Assets.xcassets in Resources */ = {{isa = PBXBuildFile; fileRef = {I["REF_ASSETS"]} /* Assets.xcassets */; }};\n'
-    build_files += f'\t\t{I["PKG_PRODUCT_BF"]} /* ReviewAppPermsKit in Frameworks */ = {{isa = PBXBuildFile; productRef = {I["PKG_PRODUCT_DEP"]} /* ReviewAppPermsKit */; }};\n'
 
-    # PBXFileReference entries
-    file_refs = f'\t\t{I["APP_PRODUCT"]} /* ReviewAppPerms.app */ = {{isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ReviewAppPerms.app; sourceTree = BUILT_PRODUCTS_DIR; }};\n'
+    # PBXFileReference ─────────────────────────────────────────────────────────
+    file_refs  = f'\t\t{I["APP_PRODUCT"]} /* ReviewAppPerms.app */ = {{isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ReviewAppPerms.app; sourceTree = BUILT_PRODUCTS_DIR; }};\n'
     file_refs += f'\t\t{I["REF_INFO_PLIST"]} /* Info.plist */ = {{isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; }};\n'
     file_refs += f'\t\t{I["REF_ASSETS"]} /* Assets.xcassets */ = {{isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; }};\n'
     file_refs += f'\t\t{I["REF_ENTITLEMENTS"]} /* ReviewAppPerms.entitlements */ = {{isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ReviewAppPerms.entitlements; sourceTree = "<group>"; }};\n'
-    for path, ref_k, _ in ALL_SOURCES:
+    for path, rk, _ in ALL_SOURCES:
         name = os.path.basename(path)
-        file_refs += f'\t\t{I[ref_k]} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = {name}; sourceTree = "<group>"; }};\n'
+        file_refs += f'\t\t{I[rk]} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = {name}; sourceTree = "<group>"; }};\n'
 
-    # Groups: Views
-    views_children = "\n".join(f'\t\t\t\t{I[bf_k.replace("BF_","REF_")]} /* {os.path.basename(p)} */,' for p, _, bf_k in APP_SOURCES if "/Views/" in p)
-    views_group = f"""\t\t{I["VIEWS_GROUP"]} /* Views */ = {{
-\t\t\tisa = PBXGroup;
-\t\t\tchildren = (
-{views_children}
-\t\t\t);
-\t\t\tpath = Views;
-\t\t\tsourceTree = "<group>";
-\t\t}};\n"""
-
-    # App source group (non-Views files)
-    app_non_views = "\n".join(f'\t\t\t\t{I[rf_k]} /* {os.path.basename(p)} */,' for p, rf_k, _ in APP_SOURCES if "/Views/" not in p)
-    app_src_group = f"""\t\t{I["APP_SRC_GROUP"]} /* ReviewAppPerms */ = {{
-\t\t\tisa = PBXGroup;
-\t\t\tchildren = (
-{app_non_views}
-\t\t\t\t{I["VIEWS_GROUP"]} /* Views */,
-\t\t\t);
-\t\t\tpath = Sources/ReviewAppPerms;
-\t\t\tsourceTree = SOURCE_ROOT;
-\t\t}};\n"""
-
-    # Kit sub-groups
-    def kit_subgroup(group_key, path_fragment, label):
-        children = "\n".join(
-            f'\t\t\t\t{I[rf_k]} /* {os.path.basename(p)} */,'
-            for p, rf_k, _ in KIT_SOURCES if f"/{path_fragment}/" in p
+    # PBXGroup ─────────────────────────────────────────────────────────────────
+    def make_group(gid, label, path, children_str, source_tree="<group>"):
+        path_str = f'path = {path};' if path else 'name = {label};'
+        return (
+            f'\t\t{I[gid]} /* {label} */ = {{\n'
+            f'\t\t\tisa = PBXGroup;\n'
+            f'\t\t\tchildren = (\n'
+            f'{children_str}'
+            f'\t\t\t);\n'
+            f'\t\t\t{path_str}\n'
+            f'\t\t\tsourceTree = "{source_tree}";\n'
+            f'\t\t}};\n'
         )
-        return f"""\t\t{I[group_key]} /* {label} */ = {{
-\t\t\tisa = PBXGroup;
-\t\t\tchildren = (
-{children}
-\t\t\t);
-\t\t\tpath = {label};
-\t\t\tsourceTree = "<group>";
-\t\t}};\n"""
 
-    kit_models_group  = kit_subgroup("KIT_MODELS_GROUP", "Models",    "Models")
-    kit_svc_group     = kit_subgroup("KIT_SVC_GROUP",    "Services",  "Services")
-    kit_vm_group      = kit_subgroup("KIT_VM_GROUP",     "ViewModels","ViewModels")
+    def ref_lines(pairs):
+        return "".join(f'\t\t\t\t{I[rk]} /* {name} */,\n' for rk, name in pairs)
 
-    kit_group = f"""\t\t{I["KIT_GROUP"]} /* ReviewAppPermsKit */ = {{
-\t\t\tisa = PBXGroup;
-\t\t\tchildren = (
-\t\t\t\t{I["KIT_MODELS_GROUP"]} /* Models */,
-\t\t\t\t{I["KIT_SVC_GROUP"]} /* Services */,
-\t\t\t\t{I["KIT_VM_GROUP"]} /* ViewModels */,
-\t\t\t);
-\t\t\tpath = Sources/ReviewAppPermsKit;
-\t\t\tsourceTree = SOURCE_ROOT;
-\t\t}};\n"""
+    # App entry-point group
+    app_src_grp = make_group("APP_SRC_GROUP", "ReviewAppPermsApp",
+        "Sources/ReviewAppPermsApp",
+        ref_lines([(rk, os.path.basename(p)) for p, rk, _ in ALL_SOURCES if "ReviewAppPermsApp" in p]),
+        source_tree="SOURCE_ROOT")
 
-    app_resources_group = f"""\t\t{I["APP_RES_GROUP"]} /* AppResources */ = {{
-\t\t\tisa = PBXGroup;
-\t\t\tchildren = (
-\t\t\t\t{I["REF_INFO_PLIST"]} /* Info.plist */,
-\t\t\t\t{I["REF_ASSETS"]} /* Assets.xcassets */,
-\t\t\t\t{I["REF_ENTITLEMENTS"]} /* ReviewAppPerms.entitlements */,
-\t\t\t);
-\t\t\tpath = ReviewAppPerms;
-\t\t\tsourceTree = SOURCE_ROOT;
-\t\t}};\n"""
+    views_grp   = make_group("VIEWS_GROUP",    "Views",    "Views",     ref_lines(group_sources("Views")))
+    models_grp  = make_group("MODELS_GROUP",   "Models",   "Models",    ref_lines(group_sources("Models")))
+    svc_grp     = make_group("SERVICES_GROUP", "Services", "Services",  ref_lines(group_sources("Services")))
+    vm_grp      = make_group("VIEWMODELS_GROUP","ViewModels","ViewModels",ref_lines(group_sources("ViewModels")))
 
-    products_group = f"""\t\t{I["PRODUCTS_GROUP"]} /* Products */ = {{
-\t\t\tisa = PBXGroup;
-\t\t\tchildren = (
-\t\t\t\t{I["APP_PRODUCT"]} /* ReviewAppPerms.app */,
-\t\t\t);
-\t\t\tname = Products;
-\t\t\tsourceTree = "<group>";
-\t\t}};\n"""
+    # Root files in Sources/ReviewAppPerms/ (no sub-folder)
+    lib_root = ref_lines([
+        (rk, os.path.basename(p))
+        for p, rk, _ in ALL_SOURCES
+        if p.startswith("Sources/ReviewAppPerms/") and "/" not in p.replace("Sources/ReviewAppPerms/", "", 1)
+    ])
+    lib_root += (
+        f'\t\t\t\t{I["VIEWS_GROUP"]} /* Views */,\n'
+        f'\t\t\t\t{I["MODELS_GROUP"]} /* Models */,\n'
+        f'\t\t\t\t{I["SERVICES_GROUP"]} /* Services */,\n'
+        f'\t\t\t\t{I["VIEWMODELS_GROUP"]} /* ViewModels */,\n'
+    )
+    kit_grp = make_group("MAIN_GROUP",        "ReviewAppPerms", "Sources/ReviewAppPerms",
+        lib_root, source_tree="SOURCE_ROOT")
 
-    main_group = f"""\t\t{I["MAIN_GROUP"]} = {{
-\t\t\tisa = PBXGroup;
-\t\t\tchildren = (
-\t\t\t\t{I["APP_SRC_GROUP"]} /* ReviewAppPerms */,
-\t\t\t\t{I["KIT_GROUP"]} /* ReviewAppPermsKit */,
-\t\t\t\t{I["APP_RES_GROUP"]} /* AppResources */,
-\t\t\t\t{I["PRODUCTS_GROUP"]} /* Products */,
-\t\t\t);
-\t\t\tsourceTree = "<group>";
-\t\t}};\n"""
+    # Oops — reuse correct names
+    kit_grp_id = uid()  # throw-away; re-build properly below
 
-    # Build phases
-    sources_list = "\n".join(f'\t\t\t\t{I[bf_k]} /* {os.path.basename(p)} in Sources */,' for p, _, bf_k in APP_SOURCES)
-    sources_phase = f"""\t\t{I["SOURCES_PHASE"]} /* Sources */ = {{
-\t\t\tisa = PBXSourcesBuildPhase;
-\t\t\tbuildActionMask = 2147483647;
-\t\t\tfiles = (
-{sources_list}
-\t\t\t);
-\t\t\trunOnlyForDeploymentPostprocessing = 0;
-\t\t}};\n"""
+    # Actually build the library group with a dedicated ID
+    KIT_GROUP_ID = uid()
+    kit_group_str = (
+        f'\t\t{KIT_GROUP_ID} /* ReviewAppPerms */ = {{\n'
+        f'\t\t\tisa = PBXGroup;\n'
+        f'\t\t\tchildren = (\n'
+        f'{lib_root}'
+        f'\t\t\t);\n'
+        f'\t\t\tpath = Sources/ReviewAppPerms;\n'
+        f'\t\t\tsourceTree = SOURCE_ROOT;\n'
+        f'\t\t}};\n'
+    )
 
-    resources_phase = f"""\t\t{I["RESOURCES_PHASE"]} /* Resources */ = {{
-\t\t\tisa = PBXResourcesBuildPhase;
-\t\t\tbuildActionMask = 2147483647;
-\t\t\tfiles = (
-\t\t\t\t{I["BF_ASSETS"]} /* Assets.xcassets in Resources */,
-\t\t\t);
-\t\t\trunOnlyForDeploymentPostprocessing = 0;
-\t\t}};\n"""
+    res_grp     = make_group("APP_RES_GROUP", "AppResources", "ReviewAppPerms",
+        f'\t\t\t\t{I["REF_INFO_PLIST"]} /* Info.plist */,\n'
+        f'\t\t\t\t{I["REF_ASSETS"]} /* Assets.xcassets */,\n'
+        f'\t\t\t\t{I["REF_ENTITLEMENTS"]} /* ReviewAppPerms.entitlements */,\n',
+        source_tree="SOURCE_ROOT")
 
-    frameworks_phase = f"""\t\t{I["FRAMEWORKS_PHASE"]} /* Frameworks */ = {{
-\t\t\tisa = PBXFrameworksBuildPhase;
-\t\t\tbuildActionMask = 2147483647;
-\t\t\tfiles = (
-\t\t\t\t{I["PKG_PRODUCT_BF"]} /* ReviewAppPermsKit in Frameworks */,
-\t\t\t);
-\t\t\trunOnlyForDeploymentPostprocessing = 0;
-\t\t}};\n"""
+    prod_grp    = (
+        f'\t\t{I["PRODUCTS_GROUP"]} /* Products */ = {{\n'
+        f'\t\t\tisa = PBXGroup;\n'
+        f'\t\t\tchildren = (\n'
+        f'\t\t\t\t{I["APP_PRODUCT"]} /* ReviewAppPerms.app */,\n'
+        f'\t\t\t);\n'
+        f'\t\t\tname = Products;\n'
+        f'\t\t\tsourceTree = "<group>";\n'
+        f'\t\t}};\n'
+    )
 
-    # Native target — includes packageProductDependencies
-    native_target = f"""\t\t{I["APP_TARGET"]} /* ReviewAppPerms */ = {{
-\t\t\tisa = PBXNativeTarget;
-\t\t\tbuildConfigurationList = {I["TARGET_CFG_LIST"]} /* Build configuration list for PBXNativeTarget "ReviewAppPerms" */;
-\t\t\tbuildPhases = (
-\t\t\t\t{I["SOURCES_PHASE"]} /* Sources */,
-\t\t\t\t{I["RESOURCES_PHASE"]} /* Resources */,
-\t\t\t\t{I["FRAMEWORKS_PHASE"]} /* Frameworks */,
-\t\t\t);
-\t\t\tbuildRules = (
-\t\t\t);
-\t\t\tdependencies = (
-\t\t\t);
-\t\t\tname = ReviewAppPerms;
-\t\t\tpackageProductDependencies = (
-\t\t\t\t{I["PKG_PRODUCT_DEP"]} /* ReviewAppPermsKit */,
-\t\t\t);
-\t\t\tproductName = ReviewAppPerms;
-\t\t\tproductReference = {I["APP_PRODUCT"]} /* ReviewAppPerms.app */;
-\t\t\tproductType = "com.apple.product-type.application";
-\t\t}};\n"""
+    ROOT_GROUP = uid()
+    main_grp = (
+        f'\t\t{ROOT_GROUP} = {{\n'
+        f'\t\t\tisa = PBXGroup;\n'
+        f'\t\t\tchildren = (\n'
+        f'\t\t\t\t{I["APP_SRC_GROUP"]} /* ReviewAppPermsApp */,\n'
+        f'\t\t\t\t{KIT_GROUP_ID} /* ReviewAppPerms */,\n'
+        f'\t\t\t\t{I["APP_RES_GROUP"]} /* AppResources */,\n'
+        f'\t\t\t\t{I["PRODUCTS_GROUP"]} /* Products */,\n'
+        f'\t\t\t);\n'
+        f'\t\t\tsourceTree = "<group>";\n'
+        f'\t\t}};\n'
+    )
 
-    # Project — includes packageReferences
-    project = f"""\t\t{I["PROJECT"]} /* Project object */ = {{
-\t\t\tisa = PBXProject;
-\t\t\tattributes = {{
-\t\t\t\tBuildIndependentTargetsInParallel = 1;
-\t\t\t\tLastSwiftUpdateCheck = 1500;
-\t\t\t\tLastUpgradeCheck = 1500;
-\t\t\t\tTargetAttributes = {{
-\t\t\t\t\t{I["APP_TARGET"]} = {{
-\t\t\t\t\t\tCreatedOnToolsVersion = 15.0;
-\t\t\t\t\t}};
-\t\t\t\t}};
-\t\t\t}};
-\t\t\tbuildConfigurationList = {I["PROJ_CFG_LIST"]} /* Build configuration list for PBXProject "ReviewAppPerms" */;
-\t\t\tcompatibilityVersion = "Xcode 14.0";
-\t\t\tdevelopmentRegion = en;
-\t\t\thasScannedForEncodings = 0;
-\t\t\tknownRegions = (
-\t\t\t\ten,
-\t\t\t\tBase,
-\t\t\t);
-\t\t\tmainGroup = {I["MAIN_GROUP"]};
-\t\t\tpackageReferences = (
-\t\t\t\t{I["LOCAL_PKG_REF"]} /* XCLocalSwiftPackageReference "." */,
-\t\t\t);
-\t\t\tproductRefGroup = {I["PRODUCTS_GROUP"]} /* Products */;
-\t\t\tprojectDirPath = "";
-\t\t\tprojectRoot = "";
-\t\t\ttargets = (
-\t\t\t\t{I["APP_TARGET"]} /* ReviewAppPerms */,
-\t\t\t);
-\t\t}};\n"""
+    # PBXSourcesBuildPhase — ALL swift files ───────────────────────────────────
+    sources_list = "".join(
+        f'\t\t\t\t{I[bk]} /* {os.path.basename(p)} in Sources */,\n'
+        for p, _, bk in ALL_SOURCES
+    )
+    sources_phase = (
+        f'\t\t{I["SOURCES_PHASE"]} /* Sources */ = {{\n'
+        f'\t\t\tisa = PBXSourcesBuildPhase;\n'
+        f'\t\t\tbuildActionMask = 2147483647;\n'
+        f'\t\t\tfiles = (\n'
+        f'{sources_list}'
+        f'\t\t\t);\n'
+        f'\t\t\trunOnlyForDeploymentPostprocessing = 0;\n'
+        f'\t\t}};\n'
+    )
 
-    # Build configurations — project level
-    proj_debug = f"""\t\t{I["PROJ_DEBUG"]} /* Debug */ = {{
-\t\t\tisa = XCBuildConfiguration;
-\t\t\tbuildSettings = {{
-\t\t\t\tALWAYS_SEARCH_USER_PATHS = NO;
-\t\t\t\tCLANG_ENABLE_MODULES = YES;
-\t\t\t\tCLANG_ENABLE_OBJC_ARC = YES;
-\t\t\t\tCOPY_PHASE_STRIP = NO;
-\t\t\t\tDEBUG_INFORMATION_FORMAT = dwarf;
-\t\t\t\tENABLE_TESTABILITY = YES;
-\t\t\t\tGCC_NO_COMMON_BLOCKS = YES;
-\t\t\t\tGCC_OPTIMIZATION_LEVEL = 0;
-\t\t\t\tGCC_PREPROCESSOR_DEFINITIONS = (
-\t\t\t\t\t"DEBUG=1",
-\t\t\t\t\t"$(inherited)",
-\t\t\t\t);
-\t\t\t\tMACOSX_DEPLOYMENT_TARGET = 13.0;
-\t\t\t\tONLY_ACTIVE_ARCH = YES;
-\t\t\t\tSDKROOT = macosx;
-\t\t\t\tSWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
-\t\t\t\tSWIFT_OPTIMIZATION_LEVEL = "-Onone";
-\t\t\t}};
-\t\t\tname = Debug;
-\t\t}};\n"""
+    resources_phase = (
+        f'\t\t{I["RESOURCES_PHASE"]} /* Resources */ = {{\n'
+        f'\t\t\tisa = PBXResourcesBuildPhase;\n'
+        f'\t\t\tbuildActionMask = 2147483647;\n'
+        f'\t\t\tfiles = (\n'
+        f'\t\t\t\t{I["BF_ASSETS"]} /* Assets.xcassets in Resources */,\n'
+        f'\t\t\t);\n'
+        f'\t\t\trunOnlyForDeploymentPostprocessing = 0;\n'
+        f'\t\t}};\n'
+    )
 
-    proj_release = f"""\t\t{I["PROJ_RELEASE"]} /* Release */ = {{
-\t\t\tisa = XCBuildConfiguration;
-\t\t\tbuildSettings = {{
-\t\t\t\tALWAYS_SEARCH_USER_PATHS = NO;
-\t\t\t\tCLANG_ENABLE_MODULES = YES;
-\t\t\t\tCLANG_ENABLE_OBJC_ARC = YES;
-\t\t\t\tCOPY_PHASE_STRIP = NO;
-\t\t\t\tDEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-\t\t\t\tENABLE_NS_ASSERTIONS = NO;
-\t\t\t\tGCC_NO_COMMON_BLOCKS = YES;
-\t\t\t\tMACOSX_DEPLOYMENT_TARGET = 13.0;
-\t\t\t\tSDKROOT = macosx;
-\t\t\t\tSWIFT_COMPILATION_MODE = wholemodule;
-\t\t\t\tSWIFT_OPTIMIZATION_LEVEL = "-O";
-\t\t\t\tVALIDATE_PRODUCT = YES;
-\t\t\t}};
-\t\t\tname = Release;
-\t\t}};\n"""
+    # Empty frameworks phase (sqlite3 linked via OTHER_LDFLAGS)
+    frameworks_phase = (
+        f'\t\t{I["FRAMEWORKS_PHASE"]} /* Frameworks */ = {{\n'
+        f'\t\t\tisa = PBXFrameworksBuildPhase;\n'
+        f'\t\t\tbuildActionMask = 2147483647;\n'
+        f'\t\t\tfiles = (\n'
+        f'\t\t\t);\n'
+        f'\t\t\trunOnlyForDeploymentPostprocessing = 0;\n'
+        f'\t\t}};\n'
+    )
 
-    # Build configurations — target level
-    target_shared = """
-\t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-\t\t\t\tCODE_SIGN_ENTITLEMENTS = ReviewAppPerms/ReviewAppPerms.entitlements;
-\t\t\t\tCODE_SIGN_STYLE = Automatic;
-\t\t\t\tCOMBINE_HIDPI_IMAGES = YES;
-\t\t\t\tCURRENT_PROJECT_VERSION = 1;
-\t\t\t\tENABLE_HARDENED_RUNTIME = YES;
-\t\t\t\tGENERATE_INFOPLIST_FILE = NO;
-\t\t\t\tINFOPLIST_FILE = ReviewAppPerms/Info.plist;
-\t\t\t\tLD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
-\t\t\t\tMACOSX_DEPLOYMENT_TARGET = 13.0;
-\t\t\t\tMARKETING_VERSION = 1.0.0;
-\t\t\t\tOTHER_LDFLAGS = "-lsqlite3";
-\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = "com.todddube.ReviewAppPerms";
-\t\t\t\tPRODUCT_NAME = "$(TARGET_NAME)";
-\t\t\t\tSDKROOT = macosx;
-\t\t\t\tSWIFT_EMIT_LOC_STRINGS = YES;
-\t\t\t\tSWIFT_VERSION = 5.0;"""
+    # PBXNativeTarget ──────────────────────────────────────────────────────────
+    native_target = (
+        f'\t\t{I["APP_TARGET"]} /* ReviewAppPerms */ = {{\n'
+        f'\t\t\tisa = PBXNativeTarget;\n'
+        f'\t\t\tbuildConfigurationList = {I["TARGET_CFG_LIST"]} /* Build configuration list for PBXNativeTarget "ReviewAppPerms" */;\n'
+        f'\t\t\tbuildPhases = (\n'
+        f'\t\t\t\t{I["SOURCES_PHASE"]} /* Sources */,\n'
+        f'\t\t\t\t{I["RESOURCES_PHASE"]} /* Resources */,\n'
+        f'\t\t\t\t{I["FRAMEWORKS_PHASE"]} /* Frameworks */,\n'
+        f'\t\t\t);\n'
+        f'\t\t\tbuildRules = (\n'
+        f'\t\t\t);\n'
+        f'\t\t\tdependencies = (\n'
+        f'\t\t\t);\n'
+        f'\t\t\tname = ReviewAppPerms;\n'
+        f'\t\t\tproductName = ReviewAppPerms;\n'
+        f'\t\t\tproductReference = {I["APP_PRODUCT"]} /* ReviewAppPerms.app */;\n'
+        f'\t\t\tproductType = "com.apple.product-type.application";\n'
+        f'\t\t}};\n'
+    )
 
-    target_debug = f"""\t\t{I["TARGET_DEBUG"]} /* Debug */ = {{
-\t\t\tisa = XCBuildConfiguration;
-\t\t\tbuildSettings = {{{target_shared}
-\t\t\t\tDEBUG_INFORMATION_FORMAT = dwarf;
-\t\t\t\tSWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
-\t\t\t\tSWIFT_OPTIMIZATION_LEVEL = "-Onone";
-\t\t\t}};
-\t\t\tname = Debug;
-\t\t}};\n"""
+    # PBXProject ───────────────────────────────────────────────────────────────
+    project = (
+        f'\t\t{I["PROJECT"]} /* Project object */ = {{\n'
+        f'\t\t\tisa = PBXProject;\n'
+        f'\t\t\tattributes = {{\n'
+        f'\t\t\t\tBuildIndependentTargetsInParallel = 1;\n'
+        f'\t\t\t\tLastSwiftUpdateCheck = 1600;\n'
+        f'\t\t\t\tLastUpgradeCheck = 1600;\n'
+        f'\t\t\t\tTargetAttributes = {{\n'
+        f'\t\t\t\t\t{I["APP_TARGET"]} = {{\n'
+        f'\t\t\t\t\t\tCreatedOnToolsVersion = 16.0;\n'
+        f'\t\t\t\t\t}};\n'
+        f'\t\t\t\t}};\n'
+        f'\t\t\t}};\n'
+        f'\t\t\tbuildConfigurationList = {I["PROJ_CFG_LIST"]} /* Build configuration list for PBXProject "ReviewAppPerms" */;\n'
+        f'\t\t\tcompatibilityVersion = "Xcode 14.0";\n'
+        f'\t\t\tdevelopmentRegion = en;\n'
+        f'\t\t\thasScannedForEncodings = 0;\n'
+        f'\t\t\tknownRegions = (\n'
+        f'\t\t\t\ten,\n'
+        f'\t\t\t\tBase,\n'
+        f'\t\t\t);\n'
+        f'\t\t\tmainGroup = {ROOT_GROUP};\n'
+        f'\t\t\tproductRefGroup = {I["PRODUCTS_GROUP"]} /* Products */;\n'
+        f'\t\t\tprojectDirPath = "";\n'
+        f'\t\t\tprojectRoot = "";\n'
+        f'\t\t\ttargets = (\n'
+        f'\t\t\t\t{I["APP_TARGET"]} /* ReviewAppPerms */,\n'
+        f'\t\t\t);\n'
+        f'\t\t}};\n'
+    )
 
-    target_release = f"""\t\t{I["TARGET_RELEASE"]} /* Release */ = {{
-\t\t\tisa = XCBuildConfiguration;
-\t\t\tbuildSettings = {{{target_shared}
-\t\t\t\tDEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-\t\t\t\tSWIFT_OPTIMIZATION_LEVEL = "-O";
-\t\t\t\tVALIDATE_PRODUCT = YES;
-\t\t\t}};
-\t\t\tname = Release;
-\t\t}};\n"""
+    # Build configurations ─────────────────────────────────────────────────────
+    proj_debug = (
+        f'\t\t{I["PROJ_DEBUG"]} /* Debug */ = {{\n'
+        f'\t\t\tisa = XCBuildConfiguration;\n'
+        f'\t\t\tbuildSettings = {{\n'
+        f'\t\t\t\tALWAYS_SEARCH_USER_PATHS = NO;\n'
+        f'\t\t\t\tCLANG_ENABLE_MODULES = YES;\n'
+        f'\t\t\t\tCLANG_ENABLE_OBJC_ARC = YES;\n'
+        f'\t\t\t\tCOPY_PHASE_STRIP = NO;\n'
+        f'\t\t\t\tDEBUG_INFORMATION_FORMAT = dwarf;\n'
+        f'\t\t\t\tENABLE_TESTABILITY = YES;\n'
+        f'\t\t\t\tGCC_NO_COMMON_BLOCKS = YES;\n'
+        f'\t\t\t\tGCC_OPTIMIZATION_LEVEL = 0;\n'
+        f'\t\t\t\tGCC_PREPROCESSOR_DEFINITIONS = (\n'
+        f'\t\t\t\t\t"DEBUG=1",\n'
+        f'\t\t\t\t\t"$(inherited)",\n'
+        f'\t\t\t\t);\n'
+        f'\t\t\t\tMACOSX_DEPLOYMENT_TARGET = 13.0;\n'
+        f'\t\t\t\tONLY_ACTIVE_ARCH = YES;\n'
+        f'\t\t\t\tSDKROOT = macosx;\n'
+        f'\t\t\t\tSWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;\n'
+        f'\t\t\t\tSWIFT_OPTIMIZATION_LEVEL = "-Onone";\n'
+        f'\t\t\t}};\n'
+        f'\t\t\tname = Debug;\n'
+        f'\t\t}};\n'
+    )
 
-    # Config lists
-    proj_cfg_list = f"""\t\t{I["PROJ_CFG_LIST"]} /* Build configuration list for PBXProject "ReviewAppPerms" */ = {{
-\t\t\tisa = XCConfigurationList;
-\t\t\tbuildConfigurations = (
-\t\t\t\t{I["PROJ_DEBUG"]} /* Debug */,
-\t\t\t\t{I["PROJ_RELEASE"]} /* Release */,
-\t\t\t);
-\t\t\tdefaultConfigurationIsVisible = 0;
-\t\t\tdefaultConfigurationName = Release;
-\t\t}};\n"""
+    proj_release = (
+        f'\t\t{I["PROJ_RELEASE"]} /* Release */ = {{\n'
+        f'\t\t\tisa = XCBuildConfiguration;\n'
+        f'\t\t\tbuildSettings = {{\n'
+        f'\t\t\t\tALWAYS_SEARCH_USER_PATHS = NO;\n'
+        f'\t\t\t\tCLANG_ENABLE_MODULES = YES;\n'
+        f'\t\t\t\tCLANG_ENABLE_OBJC_ARC = YES;\n'
+        f'\t\t\t\tCOPY_PHASE_STRIP = NO;\n'
+        f'\t\t\t\tDEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";\n'
+        f'\t\t\t\tENABLE_NS_ASSERTIONS = NO;\n'
+        f'\t\t\t\tGCC_NO_COMMON_BLOCKS = YES;\n'
+        f'\t\t\t\tMACOSX_DEPLOYMENT_TARGET = 13.0;\n'
+        f'\t\t\t\tSDKROOT = macosx;\n'
+        f'\t\t\t\tSWIFT_COMPILATION_MODE = wholemodule;\n'
+        f'\t\t\t\tSWIFT_OPTIMIZATION_LEVEL = "-O";\n'
+        f'\t\t\t\tVALIDATE_PRODUCT = YES;\n'
+        f'\t\t\t}};\n'
+        f'\t\t\tname = Release;\n'
+        f'\t\t}};\n'
+    )
 
-    target_cfg_list = f"""\t\t{I["TARGET_CFG_LIST"]} /* Build configuration list for PBXNativeTarget "ReviewAppPerms" */ = {{
-\t\t\tisa = XCConfigurationList;
-\t\t\tbuildConfigurations = (
-\t\t\t\t{I["TARGET_DEBUG"]} /* Debug */,
-\t\t\t\t{I["TARGET_RELEASE"]} /* Release */,
-\t\t\t);
-\t\t\tdefaultConfigurationIsVisible = 0;
-\t\t\tdefaultConfigurationName = Release;
-\t\t}};\n"""
+    shared_settings = (
+        '\t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;\n'
+        '\t\t\t\tCODE_SIGN_ENTITLEMENTS = ReviewAppPerms/ReviewAppPerms.entitlements;\n'
+        '\t\t\t\tCODE_SIGN_STYLE = Automatic;\n'
+        '\t\t\t\tCOMBINE_HIDPI_IMAGES = YES;\n'
+        '\t\t\t\tCURRENT_PROJECT_VERSION = 1;\n'
+        '\t\t\t\tENABLE_HARDENED_RUNTIME = YES;\n'
+        '\t\t\t\tGENERATE_INFOPLIST_FILE = NO;\n'
+        '\t\t\t\tINFOPLIST_FILE = ReviewAppPerms/Info.plist;\n'
+        '\t\t\t\tLD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";\n'
+        '\t\t\t\tMACOSX_DEPLOYMENT_TARGET = 13.0;\n'
+        '\t\t\t\tMARKETING_VERSION = 1.0.0;\n'
+        '\t\t\t\tOTHER_LDFLAGS = "-lsqlite3";\n'
+        '\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = "com.todddube.ReviewAppPerms";\n'
+        '\t\t\t\tPRODUCT_NAME = ReviewAppPerms;\n'
+        '\t\t\t\tSDKROOT = macosx;\n'
+        '\t\t\t\tSWIFT_EMIT_LOC_STRINGS = YES;\n'
+        '\t\t\t\tSWIFT_VERSION = 5.0;\n'
+    )
+
+    target_debug = (
+        f'\t\t{I["TARGET_DEBUG"]} /* Debug */ = {{\n'
+        f'\t\t\tisa = XCBuildConfiguration;\n'
+        f'\t\t\tbuildSettings = {{\n'
+        f'{shared_settings}'
+        f'\t\t\t\tDEBUG_INFORMATION_FORMAT = dwarf;\n'
+        f'\t\t\t\tSWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;\n'
+        f'\t\t\t\tSWIFT_OPTIMIZATION_LEVEL = "-Onone";\n'
+        f'\t\t\t}};\n'
+        f'\t\t\tname = Debug;\n'
+        f'\t\t}};\n'
+    )
+
+    target_release = (
+        f'\t\t{I["TARGET_RELEASE"]} /* Release */ = {{\n'
+        f'\t\t\tisa = XCBuildConfiguration;\n'
+        f'\t\t\tbuildSettings = {{\n'
+        f'{shared_settings}'
+        f'\t\t\t\tDEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";\n'
+        f'\t\t\t\tSWIFT_OPTIMIZATION_LEVEL = "-O";\n'
+        f'\t\t\t\tVALIDATE_PRODUCT = YES;\n'
+        f'\t\t\t}};\n'
+        f'\t\t\tname = Release;\n'
+        f'\t\t}};\n'
+    )
+
+    # Config lists ─────────────────────────────────────────────────────────────
+    proj_cfg_list = (
+        f'\t\t{I["PROJ_CFG_LIST"]} /* Build configuration list for PBXProject "ReviewAppPerms" */ = {{\n'
+        f'\t\t\tisa = XCConfigurationList;\n'
+        f'\t\t\tbuildConfigurations = (\n'
+        f'\t\t\t\t{I["PROJ_DEBUG"]} /* Debug */,\n'
+        f'\t\t\t\t{I["PROJ_RELEASE"]} /* Release */,\n'
+        f'\t\t\t);\n'
+        f'\t\t\tdefaultConfigurationIsVisible = 0;\n'
+        f'\t\t\tdefaultConfigurationName = Release;\n'
+        f'\t\t}};\n'
+    )
+
+    target_cfg_list = (
+        f'\t\t{I["TARGET_CFG_LIST"]} /* Build configuration list for PBXNativeTarget "ReviewAppPerms" */ = {{\n'
+        f'\t\t\tisa = XCConfigurationList;\n'
+        f'\t\t\tbuildConfigurations = (\n'
+        f'\t\t\t\t{I["TARGET_DEBUG"]} /* Debug */,\n'
+        f'\t\t\t\t{I["TARGET_RELEASE"]} /* Release */,\n'
+        f'\t\t\t);\n'
+        f'\t\t\tdefaultConfigurationIsVisible = 0;\n'
+        f'\t\t\tdefaultConfigurationName = Release;\n'
+        f'\t\t}};\n'
+    )
 
     return f"""// !$*UTF8*$!
 {{
@@ -387,7 +399,7 @@ def pbxproj():
 {frameworks_phase}/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-{main_group}{app_src_group}{views_group}{kit_group}{kit_models_group}{kit_svc_group}{kit_vm_group}{app_resources_group}{products_group}/* End PBXGroup section */
+{main_grp}{app_src_grp}{kit_group_str}{views_grp}{models_grp}{svc_grp}{vm_grp}{res_grp}{prod_grp}/* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
 {native_target}/* End PBXNativeTarget section */
@@ -407,27 +419,96 @@ def pbxproj():
 /* Begin XCConfigurationList section */
 {proj_cfg_list}{target_cfg_list}/* End XCConfigurationList section */
 
-/* Begin XCLocalSwiftPackageReference section */
-\t\t{I["LOCAL_PKG_REF"]} /* XCLocalSwiftPackageReference "." */ = {{
-\t\t\tisa = XCLocalSwiftPackageReference;
-\t\t\trelativePath = ".";
-\t\t}};
-/* End XCLocalSwiftPackageReference section */
-
-/* Begin XCSwiftPackageProductDependency section */
-\t\t{I["PKG_PRODUCT_DEP"]} /* ReviewAppPermsKit */ = {{
-\t\t\tisa = XCSwiftPackageProductDependency;
-\t\t\tpackage = {I["LOCAL_PKG_REF"]} /* XCLocalSwiftPackageReference "." */;
-\t\t\tproductName = ReviewAppPermsKit;
-\t\t}};
-/* End XCSwiftPackageProductDependency section */
-
 \t}};
 \trootObject = {I["PROJECT"]} /* Project object */;
 }}
 """
 
-# ── Supporting files ──────────────────────────────────────────────────────────
+
+# ── Scheme (shared, so Xcode auto-selects it) ─────────────────────────────────
+
+def scheme_xml(target_id, project_name):
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<Scheme
+   LastUpgradeVersion = "1600"
+   version = "1.3">
+   <BuildAction
+      parallelizeBuildables = "YES"
+      buildImplicitDependencies = "YES">
+      <BuildActionEntries>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "YES"
+            buildForProfiling = "YES"
+            buildForArchiving = "YES"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "{target_id}"
+               BuildableName = "ReviewAppPerms.app"
+               BlueprintName = "ReviewAppPerms"
+               ReferencedContainer = "container:{project_name}.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+      </BuildActionEntries>
+   </BuildAction>
+   <TestAction
+      buildConfiguration = "Debug"
+      selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
+      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
+      shouldUseLaunchSchemeArgsEnv = "YES"
+      shouldAutocreateTestPlan = "YES">
+   </TestAction>
+   <LaunchAction
+      buildConfiguration = "Debug"
+      selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
+      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
+      launchStyle = "0"
+      useCustomWorkingDirectory = "NO"
+      ignoresPersistentStateOnLaunch = "NO"
+      debugDocumentVersioning = "YES"
+      debugServiceExtension = "internal"
+      allowLocationSimulation = "YES">
+      <BuildableProductRunnable
+         runnableDebuggingMode = "0">
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "{target_id}"
+            BuildableName = "ReviewAppPerms.app"
+            BlueprintName = "ReviewAppPerms"
+            ReferencedContainer = "container:{project_name}.xcodeproj">
+         </BuildableReference>
+      </BuildableProductRunnable>
+   </LaunchAction>
+   <ProfileAction
+      buildConfiguration = "Release"
+      shouldUseLaunchSchemeArgsEnv = "YES"
+      savedToolIdentifier = ""
+      useCustomWorkingDirectory = "NO"
+      debugDocumentVersioning = "YES">
+      <BuildableProductRunnable
+         runnableDebuggingMode = "0">
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "{target_id}"
+            BuildableName = "ReviewAppPerms.app"
+            BlueprintName = "ReviewAppPerms"
+            ReferencedContainer = "container:{project_name}.xcodeproj">
+         </BuildableReference>
+      </BuildableProductRunnable>
+   </ProfileAction>
+   <AnalyzeAction
+      buildConfiguration = "Debug">
+   </AnalyzeAction>
+   <ArchiveAction
+      buildConfiguration = "Release"
+      revealArchiveInOrganizer = "YES">
+   </ArchiveAction>
+</Scheme>
+"""
+
+
+# ── Supporting files ───────────────────────────────────────────────────────────
 
 WORKSPACE_CONTENTS = """<?xml version="1.0" encoding="UTF-8"?>
 <Workspace version = "1.0">
@@ -475,7 +556,7 @@ ENTITLEMENTS = """<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">
 <dict>
     <!-- No extra entitlements required. Full Disk Access is granted by the user
-         via System Settings → Privacy & Security → Full Disk Access. -->
+         via System Settings > Privacy & Security > Full Disk Access. -->
 </dict>
 </plist>
 """
@@ -499,7 +580,8 @@ APPICON_CONTENTS = """{
 }
 """
 
-# ── Write everything ──────────────────────────────────────────────────────────
+
+# ── Write everything ───────────────────────────────────────────────────────────
 
 def write(path, content):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -507,20 +589,27 @@ def write(path, content):
         f.write(content)
     print(f"  wrote  {path}")
 
+
 if __name__ == "__main__":
     base = os.path.dirname(os.path.abspath(__file__))
     proj = os.path.join(base, "ReviewAppPerms.xcodeproj")
+    proj_name = "ReviewAppPerms"
 
-    write(f"{proj}/project.pbxproj", pbxproj())
-    write(f"{proj}/project.xcworkspace/contents.xcworkspacedata", WORKSPACE_CONTENTS)
-    write(f"{base}/ReviewAppPerms/Info.plist", INFO_PLIST)
-    write(f"{base}/ReviewAppPerms/ReviewAppPerms.entitlements", ENTITLEMENTS)
-    write(f"{base}/ReviewAppPerms/Assets.xcassets/Contents.json", ASSETS_CONTENTS)
-    write(f"{base}/ReviewAppPerms/Assets.xcassets/AppIcon.appiconset/Contents.json", APPICON_CONTENTS)
+    pbx = pbxproj()
+
+    write(f"{proj}/project.pbxproj",                                   pbx)
+    write(f"{proj}/project.xcworkspace/contents.xcworkspacedata",      WORKSPACE_CONTENTS)
+    write(f"{proj}/xcshareddata/xcschemes/ReviewAppPerms.xcscheme",
+          scheme_xml(I["APP_TARGET"], proj_name))
+    write(f"{base}/ReviewAppPerms/Info.plist",                         INFO_PLIST)
+    write(f"{base}/ReviewAppPerms/ReviewAppPerms.entitlements",        ENTITLEMENTS)
+    write(f"{base}/ReviewAppPerms/Assets.xcassets/Contents.json",      ASSETS_CONTENTS)
+    write(f"{base}/ReviewAppPerms/Assets.xcassets/AppIcon.appiconset/Contents.json",
+          APPICON_CONTENTS)
 
     print()
     print("Done. Open ReviewAppPerms.xcodeproj in Xcode.")
-    print("Set your Development Team in Signing & Capabilities, then build.")
-    print()
-    print("Note: AppIcon images are not included — drag your icon PNGs into")
-    print("ReviewAppPerms/Assets.xcassets/AppIcon.appiconset/ in Xcode.")
+    print("  • Set your Development Team in Signing & Capabilities.")
+    print("  • The 'ReviewAppPerms' scheme builds and runs the app directly.")
+    print("  • All Swift sources are compiled by the Xcode target (no SPM dependency).")
+    print("  • `swift build` / `swift test` still work via Package.swift.")

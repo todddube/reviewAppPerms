@@ -1,7 +1,8 @@
 import SwiftUI
-import ReviewAppPermsKit
 
-struct ContentView: View {
+public struct ContentView: View {
+
+    public init() {}
 
     @StateObject private var viewModel = PermissionsViewModel()
 
@@ -16,7 +17,7 @@ struct ContentView: View {
 
     // MARK: - Body
 
-    var body: some View {
+    public var body: some View {
         VStack(spacing: 0) {
 
             // Full-disk-access warning banner
@@ -56,7 +57,8 @@ struct ContentView: View {
         }
         .onChange(of: viewModel.isLoading) { loading in
             if !loading && !viewModel.permissions.isEmpty {
-                fitWindowToColumns()
+                // Defer past the current render cycle to avoid re-entering NSTableView's delegate
+                DispatchQueue.main.async { fitWindowToColumns() }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .fullDiskAccessGranted)) { _ in
@@ -340,7 +342,8 @@ struct ContentView: View {
                 set: { newID in
                     viewModel.selectedPermission = viewModel.filteredPermissions.first { $0.id == newID }
                 }
-            )
+            ),
+            sortOrder: $viewModel.sortOrder
         )
         .overlay {
             if viewModel.isLoading {

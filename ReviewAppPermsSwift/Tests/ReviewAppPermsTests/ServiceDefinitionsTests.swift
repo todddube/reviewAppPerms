@@ -1,5 +1,5 @@
 import XCTest
-@testable import ReviewAppPermsKit
+@testable import ReviewAppPerms
 
 final class ServiceDefinitionsTests: XCTestCase {
 
@@ -41,13 +41,13 @@ final class ServiceDefinitionsTests: XCTestCase {
     func testServiceMapCameraEntry() {
         let entry = ServiceDefinitions.serviceMap["kTCCServiceCamera"]
         XCTAssertEqual(entry?.name, "Camera")
-        XCTAssertEqual(entry?.icon, "📷")
+        XCTAssertEqual(entry?.icon, "camera.fill")
     }
 
     func testServiceMapFullDiskAccessEntry() {
         let entry = ServiceDefinitions.serviceMap["kTCCServiceFullDiskAccess"]
         XCTAssertEqual(entry?.name, "Full Disk Access")
-        XCTAssertEqual(entry?.icon, "💾")
+        XCTAssertEqual(entry?.icon, "internaldrive.fill")
     }
 
     func testServiceMapAddressBookMapsToContacts() {

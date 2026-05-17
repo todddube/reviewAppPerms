@@ -45,6 +45,9 @@ public final class PermissionsViewModel: ObservableObject {
     /// The permission row currently selected / highlighted in the table.
     @Published public var selectedPermission: Permission? = nil
 
+    /// The active sort order, kept in the view model so it persists across filter changes.
+    @Published public var sortOrder: [KeyPathComparator<Permission>] = [.init(\Permission.appName)]
+
     // MARK: - Categorical filters
 
     /// Filter by permission status (nil = show all).
@@ -171,6 +174,7 @@ public final class PermissionsViewModel: ObservableObject {
             }
         }
 
+        result.sort(using: sortOrder)
         filteredPermissions = result
     }
 }
