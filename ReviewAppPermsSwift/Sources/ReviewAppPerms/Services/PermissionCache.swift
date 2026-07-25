@@ -4,10 +4,12 @@ import Foundation
 ///
 /// Cache file: `~/Library/Caches/reviewAppPerms/permissions_cache.json`
 /// TTL: 5 minutes (300 seconds)
-public final class PermissionCache {
+public final class PermissionCache: Sendable {
 
     // MARK: - Constants
 
+    /// No mutable stored state (all state lives on disk), so the singleton is genuinely
+    /// `Sendable` — no `nonisolated(unsafe)` needed.
     public static let shared = PermissionCache()
 
     private static let cacheTTL: TimeInterval = 300 // 5 minutes
@@ -48,11 +50,21 @@ public final class PermissionCache {
 
         do {
             let dir = cacheURL.deletingLastPathComponent()
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            // The cache is a plaintext catalogue of the user's privacy configuration, so keep it
+            // owner-only (0700 dir / 0600 file) rather than world-readable defaults.
+            try FileManager.default.createDirectory(
+                at: dir,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
             let data = try JSONEncoder().encode(envelope)
             try data.write(to: cacheURL, options: .atomic)
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o600], ofItemAtPath: cacheURL.path
+            )
         } catch {
-            // Non-fatal — just skip caching
+            // Non-fatal — just skip caching, but leave a breadcrumb.
+            AppLog.cache.error("Failed to write permissions cache: \(error.localizedDescription, privacy: .public)")
         }
     }
 
@@ -71,6 +83,7 @@ public final class PermissionCache {
             let isFresh = Date().timeIntervalSince(fetchedAt) < Self.cacheTTL
             return (envelope.permissions, envelope.errors, fetchedAt, isFresh)
         } catch {
+            AppLog.cache.error("Failed to read permissions cache: \(error.localizedDescription, privacy: .public)")
             return nil
         }
     }

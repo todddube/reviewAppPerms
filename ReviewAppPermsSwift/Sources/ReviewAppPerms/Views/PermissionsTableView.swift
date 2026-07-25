@@ -7,7 +7,10 @@ struct PermissionsTableView: View {
     @Binding var selection: Permission.ID?
     @Binding var sortOrder: [KeyPathComparator<Permission>]
 
-    @State private var popoverBundleID: String? = nil
+    /// Called when the user chooses "Revoke Permission" from the context menu.
+    var onRevoke: ((Permission) -> Void)?
+
+    @State private var popoverPermissionID: Permission.ID? = nil
     @State private var showingPopover = false
 
     var body: some View {
@@ -51,12 +54,12 @@ struct PermissionsTableView: View {
             TableColumn("Bundle ID", value: \.bundleID) { perm in
                 BundleIDCell(
                     bundleID: perm.bundleID,
-                    isPopoverShown: popoverBundleID == perm.bundleID && showingPopover,
+                    isPopoverShown: popoverPermissionID == perm.id && showingPopover,
                     onIconTap: {
-                        if popoverBundleID == perm.bundleID && showingPopover {
+                        if popoverPermissionID == perm.id && showingPopover {
                             showingPopover = false
                         } else {
-                            popoverBundleID = perm.bundleID
+                            popoverPermissionID = perm.id
                             showingPopover = true
                         }
                     },
@@ -82,15 +85,42 @@ struct PermissionsTableView: View {
             }
             .width(min: 55, ideal: 65)
         }
-        .onChange(of: sortOrder) { newOrder in
-            // Defer to break the NSTableView delegate reentrancy cycle
-            DispatchQueue.main.async {
-                permissions.sort(using: newOrder)
+        .contextMenu(forSelectionType: Permission.ID.self) { selectedIDs in
+            if let id = selectedIDs.first,
+               let perm = permissions.first(where: { $0.id == id }) {
+                if perm.tccutilService != nil && perm.clientType != 1 {
+                    Button {
+                        onRevoke?(perm)
+                    } label: {
+                        Label("Revoke Permission", systemImage: "minus.circle")
+                    }
+                }
+
+                if perm.isPathValid {
+                    Button {
+                        NSWorkspace.shared.selectFile(perm.appPath, inFileViewerRootedAtPath: "")
+                    } label: {
+                        Label("Reveal in Finder", systemImage: "folder")
+                    }
+                }
+
+                if perm.settingsURL != nil {
+                    Button {
+                        PermissionManager.shared.openSystemSettings(for: perm)
+                    } label: {
+                        Label("Open in System Settings", systemImage: "gearshape")
+                    }
+                }
             }
+        } primaryAction: { selectedIDs in
+            // Double-click does nothing beyond selecting the row
         }
-        // Dismiss the popover whenever the selected row changes
-        .onChange(of: selection) { _ in
+        // Re-sorting is owned by the view model: `sortOrder` binds to `viewModel.sortOrder`,
+        // whose `didSet` re-runs `applyFilter()`. No local sort needed here (avoids a second,
+        // competing sort path over the same list).
+        .onChange(of: selection) { _, _ in
             showingPopover = false
+            popoverPermissionID = nil
         }
     }
 

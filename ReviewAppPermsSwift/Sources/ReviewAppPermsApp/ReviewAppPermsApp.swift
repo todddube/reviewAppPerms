@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Observation
 // In a SwiftPM build ReviewAppPerms is a separate library module; in the
 // standalone Xcode build all sources share one module so no import is needed.
 #if SWIFT_PACKAGE
@@ -10,15 +11,16 @@ import ReviewAppPerms
 struct ReviewAppPermsApp: App {
 
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    @StateObject private var appState = AppState()
+    @State private var appState = AppState()
 
     var body: some Scene {
         WindowGroup {
             AppRootView()
-                .environmentObject(appState)
+                .environment(appState)
                 .frame(minWidth: 960, minHeight: 600)
         }
         .defaultSize(width: 1100, height: 720)
+        .windowToolbarStyle(.unifiedCompact(showsTitle: true))
         .commands {
             // Remove New Window / New Tab items — single-window utility
             CommandGroup(replacing: .newItem) {}
@@ -35,18 +37,19 @@ struct ReviewAppPermsApp: App {
 
 // MARK: - App State
 
-/// Shared observable that lets menu commands and views open the About sheet.
-final class AppState: ObservableObject {
-    @Published var showAbout = true   // true = show on every launch
+@Observable
+final class AppState {
+    var showAbout = true
 }
 
 // MARK: - Root View
 
 /// Thin wrapper so @State for the about sheet lives in a View (not the App struct).
 struct AppRootView: View {
-    @EnvironmentObject private var appState: AppState
+    @Environment(AppState.self) private var appState
 
     var body: some View {
+        @Bindable var appState = appState
         ContentView()
             .sheet(isPresented: $appState.showAbout) {
                 StartupView()
@@ -72,6 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Renders a rounded-rect macOS-style icon from an SF Symbol so the app has
     /// a recognisable dock presence without needing a bundled .icns file.
+    @MainActor
     private func setDockIcon() {
         let size = NSSize(width: 512, height: 512)
         let image = NSImage(size: size, flipped: false) { rect in

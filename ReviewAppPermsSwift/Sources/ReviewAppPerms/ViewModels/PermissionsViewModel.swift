@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 /// Statistics derived from the current filtered set of permissions.
 public struct PermissionStats {
@@ -22,57 +23,77 @@ public struct PermissionStats {
 
 /// Main view model powering the permission manager UI.
 @MainActor
-public final class PermissionsViewModel: ObservableObject {
+@Observable
+public final class PermissionsViewModel {
 
-    // MARK: - Published state
+    // MARK: - Observable state
 
     /// The full, unfiltered list of permissions (after deduplication and sorting).
-    @Published public var permissions: [Permission] = []
+    public var permissions: [Permission] = []
     /// The subset of permissions matching the current filter text.
-    @Published public var filteredPermissions: [Permission] = []
+    public var filteredPermissions: [Permission] = []
     /// The text typed into the search / filter field.
-    @Published public var filterText: String = "" {
+    public var filterText: String = "" {
         didSet { applyFilter() }
     }
     /// Non-fatal error messages from the last fetch (e.g. FDA warnings).
-    @Published public var errors: [String] = []
+    public var errors: [String] = []
     /// True while a fetch or reload is in progress.
-    @Published public var isLoading: Bool = false
+    public var isLoading: Bool = false
     /// True when the current data was served from the disk cache.
-    @Published public var fromCache: Bool = false
+    public var fromCache: Bool = false
     /// When the current data was fetched.
-    @Published public var fetchedAt: Date? = nil
+    public var fetchedAt: Date? = nil
     /// The permission row currently selected / highlighted in the table.
-    @Published public var selectedPermission: Permission? = nil
+    public var selectedPermission: Permission? = nil
 
     /// The active sort order, kept in the view model so it persists across filter changes.
-    @Published public var sortOrder: [KeyPathComparator<Permission>] = [.init(\Permission.appName)]
+    /// Sorting lives here (the single owner) so column-header clicks and filter changes share
+    /// one code path — see `applyFilter()`.
+    public var sortOrder: [KeyPathComparator<Permission>] = [.init(\Permission.appName)] {
+        didSet { applyFilter() }
+    }
 
     // MARK: - Categorical filters
 
     /// Filter by permission status (nil = show all).
-    @Published public var statusFilter: Permission.AuthStatus? = nil {
+    public var statusFilter: Permission.AuthStatus? = nil {
         didSet { applyFilter() }
     }
     /// Filter by service name (nil = show all).
-    @Published public var serviceFilter: String? = nil {
+    public var serviceFilter: String? = nil {
         didSet { applyFilter() }
     }
     /// Filter by app name (nil = show all).
-    @Published public var appNameFilter: String? = nil {
+    public var appNameFilter: String? = nil {
         didSet { applyFilter() }
     }
 
     // MARK: - Computed
 
     /// Statistical summary of the current view.
-    public var stats: PermissionStats {
-        PermissionStats(
+    ///
+    /// Cached and recomputed only inside `applyFilter()` (not on every SwiftUI body evaluation),
+    /// since `statsBar` reads it on each render.
+    public private(set) var stats = PermissionStats()
+
+    /// Recomputes `stats` from the current `permissions` / `filteredPermissions`.
+    private func recomputeStats() {
+        var allowed = 0, denied = 0, limited = 0
+        for p in filteredPermissions {
+            switch p.authStatus {
+            case .allowed: allowed += 1
+            case .denied:  denied  += 1
+            case .limited: limited += 1
+            case .unknown: break
+            }
+        }
+        stats = PermissionStats(
             total:        permissions.count,
             showing:      filteredPermissions.count,
-            allowed:      filteredPermissions.filter { $0.authStatus == .allowed }.count,
-            denied:       filteredPermissions.filter { $0.authStatus == .denied  }.count,
-            limited:      filteredPermissions.filter { $0.authStatus == .limited }.count,
+            allowed:      allowed,
+            denied:       denied,
+            limited:      limited,
             missingPaths: permissions.filter { !$0.isPathValid }.count
         )
     }
@@ -176,5 +197,6 @@ public final class PermissionsViewModel: ObservableObject {
 
         result.sort(using: sortOrder)
         filteredPermissions = result
+        recomputeStats()
     }
 }

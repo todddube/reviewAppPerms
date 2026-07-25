@@ -134,12 +134,15 @@ public struct StartupView: View {
     }
 
     /// Probes whether the running process can open the user TCC database for reading.
+    ///
+    /// Uses an actual `open()` (via `FileHandle(forReadingFrom:)`) rather than
+    /// `FileManager.isReadableFile`, because TCC/Full Disk Access is enforced at open time —
+    /// a POSIX permission check alone would not reflect whether FDA has been granted.
     private func canReadTCCDatabase() -> Bool {
-        let path = FileManager.default.homeDirectoryForCurrentUser
+        let url = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/com.apple.TCC/TCC.db")
-            .path
-        guard let handle = FileHandle(forReadingAtPath: path) else { return false }
-        handle.closeFile()
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        try? handle.close()
         return true
     }
 

@@ -5,6 +5,9 @@ struct DetailPanel: View {
 
     let permission: Permission
 
+    /// Called when the user clicks the "Revoke" button.
+    var onRevoke: ((Permission) -> Void)?
+
     // MARK: - Body
 
     var body: some View {
@@ -156,6 +159,17 @@ struct DetailPanel: View {
 
     private var actionButtons: some View {
         HStack(spacing: 6) {
+            if permission.tccutilService != nil && permission.clientType != 1 {
+                Button {
+                    onRevoke?(permission)
+                } label: {
+                    Label("Revoke", systemImage: "minus.circle")
+                        .font(.caption)
+                }
+                .buttonStyle(.bordered)
+                .tint(.red)
+            }
+
             if permission.isPathValid {
                 Button {
                     NSWorkspace.shared.selectFile(permission.appPath, inFileViewerRootedAtPath: "")

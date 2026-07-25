@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Observation
 
 // MARK: - Model
 
@@ -22,7 +23,8 @@ struct BundleInfo {
 // MARK: - ViewModel
 
 @MainActor
-final class BundleInfoViewModel: ObservableObject {
+@Observable
+final class BundleInfoViewModel {
 
     enum Phase {
         case idle
@@ -31,7 +33,7 @@ final class BundleInfoViewModel: ObservableObject {
         case failed(String)
     }
 
-    @Published var phase: Phase = .idle
+    var phase: Phase = .idle
 
     func lookup(_ bundleID: String) {
         phase = .searching
@@ -70,14 +72,7 @@ final class BundleInfoViewModel: ObservableObject {
             // App icon
             iconImage = NSWorkspace.shared.icon(forFile: url.path)
         } else {
-            // Fallback: derive display name from bundle ID components
-            let parts = bundleID.split(separator: ".")
-            let raw = parts.last.map(String.init) ?? bundleID
-            appName = raw
-                .replacingOccurrences(of: "-", with: " ")
-                .split(separator: " ")
-                .map { $0.prefix(1).uppercased() + $0.dropFirst() }
-                .joined(separator: " ")
+            appName = AppResolver.displayName(fromBundleID: bundleID)
             appPath = "Not installed"
         }
 
@@ -95,15 +90,27 @@ final class BundleInfoViewModel: ObservableObject {
     }
 
     private static func spotlightSearch(bundleID: String) -> [BundleInfo.SpotlightMatch] {
+        // Escape backslashes and quotes so a bundle ID containing `"` can't alter the metadata
+        // query. (mdfind runs via an argument array, so there's no shell-injection risk — this
+        // only prevents the value from breaking out of the quoted query literal.)
+        let escaped = bundleID
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/bin/mdfind")
-        task.arguments = ["kMDItemCFBundleIdentifier == \"\(bundleID)\""]
+        task.arguments = ["kMDItemCFBundleIdentifier == \"\(escaped)\""]
 
         let pipe = Pipe()
         task.standardOutput = pipe
         task.standardError = Pipe()
 
-        guard (try? task.run()) != nil else { return [] }
+        do {
+            try task.run()
+        } catch {
+            AppLog.lookup.error("mdfind failed to launch: \(error.localizedDescription, privacy: .public)")
+            return []
+        }
         task.waitUntilExit()
 
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
@@ -135,7 +142,7 @@ final class BundleInfoViewModel: ObservableObject {
 struct BundleIDPopover: View {
 
     let bundleID: String
-    @StateObject private var vm = BundleInfoViewModel()
+    @State private var vm = BundleInfoViewModel()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

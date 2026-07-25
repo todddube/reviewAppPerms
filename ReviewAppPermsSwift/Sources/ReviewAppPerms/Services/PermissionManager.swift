@@ -17,7 +17,10 @@ public enum PermissionActionError: Error, LocalizedError {
 }
 
 /// Coordinates loading, deduplication, caching, and mutation of TCC permissions.
-public final class PermissionManager {
+///
+/// All stored properties are immutable `let`s, so this is genuinely `Sendable` — no
+/// `@unchecked` escape hatch needed.
+public final class PermissionManager: Sendable {
 
     // MARK: - Singleton
 
@@ -78,6 +81,11 @@ public final class PermissionManager {
                     let resolved = AppResolver.shared.resolve(bundleID: perm.bundleID, clientType: perm.clientType)
                     p.appName = resolved.name
                     p.appPath = resolved.path
+                    // Path was empty when TCCReader built this row; re-derive validity now that
+                    // the real app path is known (single filesystem check, off the main thread).
+                    p.isPathValid = Permission.pathIsValid(
+                        clientType: p.clientType, bundleID: p.bundleID, appPath: p.appPath
+                    )
                     return p
                 }
                 allPermissions.append(contentsOf: rawPerms)
@@ -92,12 +100,17 @@ public final class PermissionManager {
             }
         }
 
-        // Deduplicate by rowKey, keeping the most recently modified entry
+        // Deduplicate *across* the user and system databases, keeping the most recently
+        // modified entry. The key deliberately excludes `source` (unlike `rowKey`) so that a
+        // User-DB and System-DB record for the same app+service collapse into one — otherwise
+        // the same permission would appear twice. `clientType` is included because a bundle-ID
+        // and a path row can share a string but mean different things.
         var seen: [String: Permission] = [:]
         for perm in allPermissions {
-            let existing = seen[perm.rowKey]
+            let dedupKey = "\(perm.clientType):\(perm.bundleID):\(perm.serviceKey)"
+            let existing = seen[dedupKey]
             if existing == nil || perm.lastModified > existing!.lastModified {
-                seen[perm.rowKey] = perm
+                seen[dedupKey] = perm
             }
         }
 
@@ -120,29 +133,34 @@ public final class PermissionManager {
     ///
     /// - Parameter permission: The permission entry to revoke.
     /// - Throws: `PermissionActionError` if the service is not supported or tccutil fails.
-    public func revokePermission(_ permission: Permission) throws {
+    public func revokePermission(_ permission: Permission) async throws {
         guard let service = permission.tccutilService else {
             throw PermissionActionError.unsupportedService(permission.serviceName)
         }
-        let output = try runTccutil(args: ["reset", service, permission.bundleID])
-        if !output.isEmpty {
-            // tccutil prints nothing on success; non-empty may indicate an error
-            // We don't treat non-empty as failure since some versions print informational output
+        // clientType == 1 means the "bundleID" field is actually a file path — tccutil requires
+        // a real bundle identifier and will silently do nothing when given a path.
+        guard permission.clientType != 1 else {
+            throw PermissionActionError.unsupportedService(permission.serviceName)
         }
+        try await Task.detached(priority: .userInitiated) { [self] in
+            _ = try self.runTccutil(args: ["reset", service, permission.bundleID])
+        }.value
     }
 
     /// Attempts to revoke all orphaned permissions (those whose app paths no longer exist).
     ///
     /// - Parameter permissions: The full list to scan for orphans.
     /// - Returns: Count of succeeded revocations and a list of failed app names.
-    public func revokeAllOrphaned(_ permissions: [Permission]) -> (succeeded: Int, failed: [String]) {
-        let orphans = permissions.filter { !$0.isPathValid && $0.tccutilService != nil }
+    public func revokeAllOrphaned(_ permissions: [Permission]) async -> (succeeded: Int, failed: [String]) {
+        // Exclude clientType==1 entries: their "bundleID" is a path, not a bundle ID,
+        // and tccutil cannot address them.
+        let orphans = permissions.filter { !$0.isPathValid && $0.tccutilService != nil && $0.clientType != 1 }
         var succeeded = 0
         var failed: [String] = []
 
         for perm in orphans {
             do {
-                try revokePermission(perm)
+                try await revokePermission(perm)
                 succeeded += 1
             } catch {
                 failed.append(perm.appName.isEmpty ? perm.bundleID : perm.appName)

@@ -279,7 +279,7 @@ def pbxproj():
         f'\t\t\t\t\t"DEBUG=1",\n'
         f'\t\t\t\t\t"$(inherited)",\n'
         f'\t\t\t\t);\n'
-        f'\t\t\t\tMACOSX_DEPLOYMENT_TARGET = 13.0;\n'
+        f'\t\t\t\tMACOSX_DEPLOYMENT_TARGET = 26.0;\n'
         f'\t\t\t\tONLY_ACTIVE_ARCH = YES;\n'
         f'\t\t\t\tSDKROOT = macosx;\n'
         f'\t\t\t\tSWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;\n'
@@ -300,7 +300,7 @@ def pbxproj():
         f'\t\t\t\tDEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";\n'
         f'\t\t\t\tENABLE_NS_ASSERTIONS = NO;\n'
         f'\t\t\t\tGCC_NO_COMMON_BLOCKS = YES;\n'
-        f'\t\t\t\tMACOSX_DEPLOYMENT_TARGET = 13.0;\n'
+        f'\t\t\t\tMACOSX_DEPLOYMENT_TARGET = 26.0;\n'
         f'\t\t\t\tSDKROOT = macosx;\n'
         f'\t\t\t\tSWIFT_COMPILATION_MODE = wholemodule;\n'
         f'\t\t\t\tSWIFT_OPTIMIZATION_LEVEL = "-O";\n'
@@ -320,14 +320,14 @@ def pbxproj():
         '\t\t\t\tGENERATE_INFOPLIST_FILE = NO;\n'
         '\t\t\t\tINFOPLIST_FILE = ReviewAppPerms/Info.plist;\n'
         '\t\t\t\tLD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";\n'
-        '\t\t\t\tMACOSX_DEPLOYMENT_TARGET = 13.0;\n'
+        '\t\t\t\tMACOSX_DEPLOYMENT_TARGET = 26.0;\n'
         '\t\t\t\tMARKETING_VERSION = 1.0.0;\n'
         '\t\t\t\tOTHER_LDFLAGS = "-lsqlite3";\n'
         '\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = "com.todddube.ReviewAppPerms";\n'
         '\t\t\t\tPRODUCT_NAME = ReviewAppPerms;\n'
         '\t\t\t\tSDKROOT = macosx;\n'
         '\t\t\t\tSWIFT_EMIT_LOC_STRINGS = YES;\n'
-        '\t\t\t\tSWIFT_VERSION = 5.0;\n'
+        '\t\t\t\tSWIFT_VERSION = 6.0;\n'
     )
 
     target_debug = (
@@ -536,7 +536,7 @@ INFO_PLIST = """<?xml version="1.0" encoding="UTF-8"?>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>
     <key>LSMinimumSystemVersion</key>
-    <string>13.0</string>
+    <string>26.0</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>NSHumanReadableCopyright</key>
@@ -563,20 +563,21 @@ ENTITLEMENTS = """<?xml version="1.0" encoding="UTF-8"?>
 
 ASSETS_CONTENTS = '{\n  "info" : {\n    "author" : "xcode",\n    "version" : 1\n  }\n}\n'
 
+# References the PNGs produced by generate_appicon.swift. Filenames must match that script.
 APPICON_CONTENTS = """{
   "images" : [
-    { "idiom" : "mac", "scale" : "1x", "size" : "16x16" },
-    { "idiom" : "mac", "scale" : "2x", "size" : "16x16" },
-    { "idiom" : "mac", "scale" : "1x", "size" : "32x32" },
-    { "idiom" : "mac", "scale" : "2x", "size" : "32x32" },
-    { "idiom" : "mac", "scale" : "1x", "size" : "128x128" },
-    { "idiom" : "mac", "scale" : "2x", "size" : "128x128" },
-    { "idiom" : "mac", "scale" : "1x", "size" : "256x256" },
-    { "idiom" : "mac", "scale" : "2x", "size" : "256x256" },
-    { "idiom" : "mac", "scale" : "1x", "size" : "512x512" },
-    { "idiom" : "mac", "scale" : "2x", "size" : "512x512" }
+    { "idiom" : "mac", "scale" : "1x", "size" : "16x16",   "filename" : "icon_16.png" },
+    { "idiom" : "mac", "scale" : "2x", "size" : "16x16",   "filename" : "icon_16@2x.png" },
+    { "idiom" : "mac", "scale" : "1x", "size" : "32x32",   "filename" : "icon_32.png" },
+    { "idiom" : "mac", "scale" : "2x", "size" : "32x32",   "filename" : "icon_32@2x.png" },
+    { "idiom" : "mac", "scale" : "1x", "size" : "128x128", "filename" : "icon_128.png" },
+    { "idiom" : "mac", "scale" : "2x", "size" : "128x128", "filename" : "icon_128@2x.png" },
+    { "idiom" : "mac", "scale" : "1x", "size" : "256x256", "filename" : "icon_256.png" },
+    { "idiom" : "mac", "scale" : "2x", "size" : "256x256", "filename" : "icon_256@2x.png" },
+    { "idiom" : "mac", "scale" : "1x", "size" : "512x512", "filename" : "icon_512.png" },
+    { "idiom" : "mac", "scale" : "2x", "size" : "512x512", "filename" : "icon_512@2x.png" }
   ],
-  "info" : { "author" : "xcode", "version" : 1 }
+  "info" : { "author" : "reviewAppPerms", "version" : 1 }
 }
 """
 

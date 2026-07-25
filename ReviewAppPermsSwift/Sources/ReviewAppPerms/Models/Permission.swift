@@ -1,7 +1,7 @@
 import Foundation
 
 /// Represents a single TCC permission entry read from a TCC database.
-public struct Permission: Identifiable, Codable, Hashable {
+public struct Permission: Identifiable, Codable, Hashable, Sendable {
 
     // MARK: - Auth Status
 
@@ -37,6 +37,10 @@ public struct Permission: Identifiable, Codable, Hashable {
     public var source: String
     /// 0 = bundle ID, 1 = absolute path
     public var clientType: Int
+    /// Whether the app exists on disk. Computed **once** at construction (and re-derived by
+    /// `PermissionManager` after path resolution) so hot paths — table rows, stats, filters —
+    /// read a cached `Bool` instead of hitting the filesystem on every access.
+    public var isPathValid: Bool
 
     // MARK: - Identifiable
 
@@ -50,8 +54,12 @@ public struct Permission: Identifiable, Codable, Hashable {
         return AuthStatus(rawValue: authValue) ?? .unknown
     }
 
-    /// Returns true when the application appears to exist on disk.
-    public var isPathValid: Bool {
+    /// Determines whether an application exists on disk for the given fields.
+    ///
+    /// Kept as a `static` helper (rather than an instance computed property) so the result can be
+    /// computed once and stored in `isPathValid`, avoiding repeated `FileManager` calls on the
+    /// main thread during rendering, filtering, and stats.
+    public static func pathIsValid(clientType: Int, bundleID: String, appPath: String) -> Bool {
         if clientType == 1 {
             // The "bundleID" column is actually a path for clientType == 1
             return FileManager.default.fileExists(atPath: bundleID)
@@ -137,5 +145,6 @@ public struct Permission: Identifiable, Codable, Hashable {
         self.lastModified = lastModified
         self.source       = source
         self.clientType   = clientType
+        self.isPathValid  = Self.pathIsValid(clientType: clientType, bundleID: bundleID, appPath: appPath)
     }
 }

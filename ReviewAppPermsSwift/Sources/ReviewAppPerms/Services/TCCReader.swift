@@ -35,21 +35,44 @@ public struct TCCReader {
     /// - Returns: Array of `Permission` values parsed from the database.
     /// - Throws: `TCCReaderError` on access or parsing failures.
     public static func read(dbURL: URL, source: String) throws -> [Permission] {
+        let fm = FileManager.default
+
         // Verify source file exists before attempting copy
-        guard FileManager.default.fileExists(atPath: dbURL.path) else {
+        guard fm.fileExists(atPath: dbURL.path) else {
             return []
         }
 
-        // Copy to a temp file so we don't lock the live TCC database
-        let tmpURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString + ".db")
+        // Copy into a dedicated, owner-only temp directory so we don't lock the live TCC
+        // database. A private subdirectory (not a bare temp file) lets us keep the WAL/SHM
+        // sidecars alongside the main DB and purge the whole set on exit — the copies contain
+        // every app's privacy decisions, so we minimise their on-disk footprint and readability.
+        let tmpDir = fm.temporaryDirectory
+            .appendingPathComponent("reviewAppPerms-\(UUID().uuidString)", isDirectory: true)
+        let tmpDB = tmpDir.appendingPathComponent("TCC.db")
 
         defer {
-            try? FileManager.default.removeItem(at: tmpURL)
+            try? fm.removeItem(at: tmpDir)
         }
 
         do {
-            try FileManager.default.copyItem(at: dbURL, to: tmpURL)
+            try fm.createDirectory(
+                at: tmpDir,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
+            try fm.copyItem(at: dbURL, to: tmpDB)
+            try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: tmpDB.path)
+
+            // TCC databases run in WAL journaling mode: recently written rows may live in the
+            // `-wal` sidecar until checkpointed. Copy `-wal`/`-shm` when present so a read of
+            // the snapshot reflects the latest changes rather than a stale main-file view.
+            for suffix in ["-wal", "-shm"] {
+                let sidecar = URL(fileURLWithPath: dbURL.path + suffix)
+                guard fm.fileExists(atPath: sidecar.path) else { continue }
+                let dst = URL(fileURLWithPath: tmpDB.path + suffix)
+                try? fm.copyItem(at: sidecar, to: dst)
+                try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dst.path)
+            }
         } catch let error as NSError {
             let isPermissionError =
                 (error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoPermissionError)
@@ -62,14 +85,16 @@ public struct TCCReader {
             throw TCCReaderError.other("Failed to copy database: \(error.localizedDescription)")
         }
 
-        return try readFromTemp(tmpURL: tmpURL, source: source)
+        return try readFromTemp(tmpURL: tmpDB, source: source)
     }
 
     // MARK: - Private
 
     private static func readFromTemp(tmpURL: URL, source: String) throws -> [Permission] {
         var db: OpaquePointer?
-        let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX
+        // Open the *private copy* read-write (not the live DB) so SQLite can integrate/checkpoint
+        // the copied `-wal` frames; a read-only open would silently ignore uncheckpointed rows.
+        let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOMUTEX
 
         let openResult = sqlite3_open_v2(tmpURL.path, &db, flags, nil)
         guard openResult == SQLITE_OK, let db = db else {
@@ -114,7 +139,7 @@ public struct TCCReader {
         let prepResult = sqlite3_prepare_v2(db, sql, -1, &stmt, nil)
         guard prepResult == SQLITE_OK else {
             let errMsg = String(cString: sqlite3_errmsg(db))
-            throw TCCReaderError.databaseLocked(errMsg)
+            throw TCCReaderError.other("Cannot prepare query: \(errMsg)")
         }
         defer { sqlite3_finalize(stmt) }
 

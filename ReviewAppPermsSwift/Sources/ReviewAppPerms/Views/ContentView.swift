@@ -4,7 +4,13 @@ public struct ContentView: View {
 
     public init() {}
 
-    @StateObject private var viewModel = PermissionsViewModel()
+    @State private var viewModel = PermissionsViewModel()
+
+    private static let fetchedAtFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss"
+        return f
+    }()
 
     // MARK: - Local state
 
@@ -13,35 +19,28 @@ public struct ContentView: View {
     @State private var showDeleteOrphanedConfirmation = false
     @State private var toastMessage: String? = nil
     @State private var toastIsError = false
+    @State private var toastToken = 0
     @State private var hasAutoSized = false
 
     // MARK: - Body
 
     public var body: some View {
-        VStack(spacing: 0) {
-
-            // Full-disk-access warning banner
+        @Bindable var viewModel = viewModel
+        return VStack(spacing: 0) {
             if !viewModel.errors.isEmpty {
                 errorBanner
             }
-
-            // Toolbar + search bar
-            toolbarArea
-
-            // Filter bar
             filterBar
-
-            // Stats bar
             statsBar
-
-            // Main content area: table + detail panel
             VSplitView {
                 tableArea
                     .frame(minHeight: 200)
 
                 if let selected = viewModel.selectedPermission {
-                    DetailPanel(permission: selected)
-                        .frame(minHeight: 220)
+                    DetailPanel(permission: selected, onRevoke: { _ in
+                        showRevokeConfirmation = true
+                    })
+                    .frame(minHeight: 220)
                 } else {
                     emptyDetailPlaceholder
                         .frame(minHeight: 60, maxHeight: 90)
@@ -49,28 +48,95 @@ public struct ContentView: View {
             }
         }
         .frame(minWidth: 960, minHeight: 600)
-        .overlay(alignment: .bottom) {
-            toastOverlay
-        }
-        .task {
-            await viewModel.loadPermissions()
-        }
-        .onChange(of: viewModel.isLoading) { loading in
+        .searchable(text: $viewModel.filterText, prompt: "Filter by app, service, bundle ID, or status…")
+        .toolbar { toolbarItems }
+        .overlay(alignment: .bottom) { toastOverlay }
+        .task { await viewModel.loadPermissions() }
+        .onChange(of: viewModel.isLoading) { _, loading in
             if !loading && !viewModel.permissions.isEmpty {
-                // Defer past the current render cycle to avoid re-entering NSTableView's delegate
-                DispatchQueue.main.async { fitWindowToColumns() }
+                Task { @MainActor in fitWindowToColumns() }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .fullDiskAccessGranted)) { _ in
             Task { await viewModel.reload() }
         }
-        // Revoke confirmation sheet
-        .sheet(isPresented: $showRevokeConfirmation) {
-            revokeSheet
+        .sheet(isPresented: $showRevokeConfirmation) { revokeSheet }
+        .sheet(isPresented: $showDeleteOrphanedConfirmation) { deleteOrphanedSheet }
+    }
+
+    // MARK: - Toolbar
+
+    @ToolbarContentBuilder
+    private var toolbarItems: some ToolbarContent {
+        // Left side: Missing Only toggle
+        ToolbarItem(placement: .navigation) {
+            Toggle(isOn: $showMissingOnly) {
+                Label("Missing Only", systemImage: "exclamationmark.triangle")
+            }
+            .toggleStyle(.button)
+            .help("Show only entries where the app path no longer exists")
+            .onChange(of: showMissingOnly) { _, newValue in
+                if newValue {
+                    viewModel.filterText = "missing"
+                } else if viewModel.filterText == "missing" {
+                    viewModel.filterText = ""
+                }
+            }
+            .onChange(of: viewModel.filterText) { _, newValue in
+                showMissingOnly = (newValue == "missing")
+            }
         }
-        // Delete orphaned confirmation sheet
-        .sheet(isPresented: $showDeleteOrphanedConfirmation) {
-            deleteOrphanedSheet
+
+        // Right side: action buttons
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button {
+                guard viewModel.selectedPermission != nil else {
+                    showToast("Select a row first", isError: true)
+                    return
+                }
+                showRevokeConfirmation = true
+            } label: {
+                Label("Revoke", systemImage: "minus.circle")
+            }
+            .help("Revoke the selected permission via tccutil")
+            .disabled(viewModel.selectedPermission == nil)
+
+            Button {
+                guard !viewModel.orphanedPermissions.isEmpty else {
+                    showToast("No orphaned permissions found", isError: false)
+                    return
+                }
+                showDeleteOrphanedConfirmation = true
+            } label: {
+                Label("Delete Orphaned", systemImage: "trash")
+            }
+            .help("Revoke all permissions for apps that no longer exist")
+
+            Button {
+                guard let selected = viewModel.selectedPermission else {
+                    showToast("Select a row first", isError: true)
+                    return
+                }
+                PermissionManager.shared.openSystemSettings(for: selected)
+            } label: {
+                Label("System Settings", systemImage: "gearshape")
+            }
+            .help("Open the relevant System Settings privacy pane")
+            .disabled(viewModel.selectedPermission == nil)
+
+            Divider()
+
+            Button {
+                Task { await viewModel.reload() }
+            } label: {
+                if viewModel.isLoading {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Label("Reload", systemImage: "arrow.clockwise")
+                }
+            }
+            .help("Clear cache and re-read TCC databases")
+            .disabled(viewModel.isLoading)
         }
     }
 
@@ -93,116 +159,9 @@ public struct ContentView: View {
         .foregroundStyle(.white)
     }
 
-    private var toolbarArea: some View {
-        HStack(spacing: 8) {
-
-            // Search field
-            HStack(spacing: 4) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                TextField("Filter by app name, service, bundle ID, or status…", text: $viewModel.filterText)
-                    .textFieldStyle(.plain)
-                if !viewModel.filterText.isEmpty {
-                    Button {
-                        viewModel.filterText = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(Color(nsColor: .controlBackgroundColor))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(nsColor: .separatorColor), lineWidth: 1))
-
-            Divider().frame(height: 22)
-
-            // Missing Only toggle
-            Toggle(isOn: $showMissingOnly) {
-                Label("Missing Only", systemImage: "exclamationmark.triangle")
-            }
-            .toggleStyle(.button)
-            .help("Show only entries where the app path no longer exists")
-            .onChange(of: showMissingOnly) { newValue in
-                if newValue {
-                    viewModel.filterText = "missing"
-                } else if viewModel.filterText == "missing" {
-                    viewModel.filterText = ""
-                }
-            }
-            .onChange(of: viewModel.filterText) { newValue in
-                showMissingOnly = (newValue == "missing")
-            }
-
-            Divider().frame(height: 22)
-
-            // Revoke button
-            Button {
-                guard viewModel.selectedPermission != nil else {
-                    showToast("Select a row first", isError: true)
-                    return
-                }
-                showRevokeConfirmation = true
-            } label: {
-                Label("Revoke", systemImage: "minus.circle")
-            }
-            .help("Revoke the selected permission via tccutil")
-            .disabled(viewModel.selectedPermission == nil)
-
-            // Delete orphaned button
-            Button {
-                guard !viewModel.orphanedPermissions.isEmpty else {
-                    showToast("No orphaned permissions found", isError: false)
-                    return
-                }
-                showDeleteOrphanedConfirmation = true
-            } label: {
-                Label("Delete Orphaned", systemImage: "trash")
-            }
-            .help("Revoke all permissions for apps that no longer exist")
-
-            // Open System Settings button
-            Button {
-                guard let selected = viewModel.selectedPermission else {
-                    showToast("Select a row first", isError: true)
-                    return
-                }
-                PermissionManager.shared.openSystemSettings(for: selected)
-            } label: {
-                Label("System Settings", systemImage: "gearshape")
-            }
-            .help("Open the relevant System Settings privacy pane")
-            .disabled(viewModel.selectedPermission == nil)
-
-            Divider().frame(height: 22)
-
-            // Reload button
-            Button {
-                Task { await viewModel.reload() }
-            } label: {
-                if viewModel.isLoading {
-                    ProgressView()
-                        .controlSize(.small)
-                } else {
-                    Label("Reload", systemImage: "arrow.clockwise")
-                }
-            }
-            .help("Clear cache and re-read TCC databases")
-            .disabled(viewModel.isLoading)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .overlay(alignment: .bottom) {
-            Divider()
-        }
-    }
-
     private var filterBar: some View {
-        HStack(spacing: 12) {
+        @Bindable var viewModel = viewModel
+        return HStack(spacing: 12) {
 
             // Status chips
             HStack(spacing: 4) {
@@ -318,12 +277,7 @@ public struct ContentView: View {
             Spacer()
 
             if let fetchedAt = viewModel.fetchedAt {
-                let fmt: DateFormatter = {
-                    let f = DateFormatter()
-                    f.dateFormat = "HH:mm:ss"
-                    return f
-                }()
-                Text(viewModel.fromCache ? "cached \(fmt.string(from: fetchedAt))" : "fetched \(fmt.string(from: fetchedAt))")
+                Text(viewModel.fromCache ? "cached \(Self.fetchedAtFormatter.string(from: fetchedAt))" : "fetched \(Self.fetchedAtFormatter.string(from: fetchedAt))")
                     .foregroundStyle(.secondary)
                     .font(.callout)
             }
@@ -335,7 +289,8 @@ public struct ContentView: View {
     }
 
     private var tableArea: some View {
-        PermissionsTableView(
+        @Bindable var viewModel = viewModel
+        return PermissionsTableView(
             permissions: $viewModel.filteredPermissions,
             selection: Binding(
                 get: { viewModel.selectedPermission?.id },
@@ -343,7 +298,11 @@ public struct ContentView: View {
                     viewModel.selectedPermission = viewModel.filteredPermissions.first { $0.id == newID }
                 }
             ),
-            sortOrder: $viewModel.sortOrder
+            sortOrder: $viewModel.sortOrder,
+            onRevoke: { perm in
+                viewModel.selectedPermission = perm
+                showRevokeConfirmation = true
+            }
         )
         .overlay {
             if viewModel.isLoading {
@@ -495,31 +454,40 @@ public struct ContentView: View {
     }
 
     private func performRevoke(_ permission: Permission) {
-        do {
-            try PermissionManager.shared.revokePermission(permission)
-            showToast("Revoked \(permission.serviceName) for \(permission.appName)", isError: false)
-            Task { await viewModel.reload() }
-        } catch {
-            showToast(error.localizedDescription, isError: true)
+        Task {
+            do {
+                try await PermissionManager.shared.revokePermission(permission)
+                showToast("Revoked \(permission.serviceName) for \(permission.appName)", isError: false)
+                await viewModel.reload()
+            } catch {
+                showToast(error.localizedDescription, isError: true)
+            }
         }
     }
 
     private func performDeleteOrphaned() {
-        let result = PermissionManager.shared.revokeAllOrphaned(viewModel.permissions)
-        if result.failed.isEmpty {
-            showToast("Removed \(result.succeeded) orphaned permission\(result.succeeded == 1 ? "" : "s")", isError: false)
-        } else {
-            showToast("Removed \(result.succeeded), failed: \(result.failed.joined(separator: ", "))", isError: true)
+        Task {
+            let result = await PermissionManager.shared.revokeAllOrphaned(viewModel.permissions)
+            if result.failed.isEmpty {
+                showToast("Removed \(result.succeeded) orphaned permission\(result.succeeded == 1 ? "" : "s")", isError: false)
+            } else {
+                showToast("Removed \(result.succeeded), failed: \(result.failed.joined(separator: ", "))", isError: true)
+            }
+            await viewModel.reload()
         }
-        Task { await viewModel.reload() }
     }
 
     private func showToast(_ message: String, isError: Bool) {
+        toastToken += 1
+        let token = toastToken
         withAnimation {
             toastMessage = message
             toastIsError = isError
         }
+        // Only dismiss if no newer toast has appeared in the meantime — otherwise a rapid
+        // second toast would be hidden early by the first one's pending timer.
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            guard toastToken == token else { return }
             withAnimation {
                 toastMessage = nil
             }

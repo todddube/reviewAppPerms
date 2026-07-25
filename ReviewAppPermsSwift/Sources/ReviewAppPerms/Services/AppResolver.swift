@@ -5,7 +5,12 @@ import AppKit
 /// Uses `NSWorkspace.urlForApplication(withBundleIdentifier:)` which queries LaunchServices
 /// directly — no subprocesses, no waiting. Results are cached for the process lifetime.
 /// Call `clearCache()` before a forced reload.
-public final class AppResolver {
+///
+/// `@unchecked Sendable` is sound here because the only mutable state (`cache`) is accessed
+/// exclusively through `queue`: reads use `queue.sync`, writes use `queue.async(flags: .barrier)`.
+/// That concurrent-queue-with-barrier pattern serialises writes against all reads, which the
+/// compiler cannot verify on its own — hence `@unchecked` rather than plain `Sendable`.
+public final class AppResolver: @unchecked Sendable {
 
     public static let shared = AppResolver()
 
@@ -31,6 +36,21 @@ public final class AppResolver {
         queue.async(flags: .barrier) { [weak self] in self?.cache.removeAll() }
     }
 
+    /// Derives a human-readable display name from a bundle identifier.
+    ///
+    /// Used as a fallback when LaunchServices cannot resolve the bundle ID to an installed app.
+    /// Takes the last dot-separated component, replaces hyphens with spaces, and title-cases it.
+    public static func displayName(fromBundleID bundleID: String) -> String {
+        let parts = bundleID.split(separator: ".")
+        let raw = parts.last.map(String.init) ?? bundleID
+        let name = raw
+            .replacingOccurrences(of: "-", with: " ")
+            .split(separator: " ")
+            .map { $0.prefix(1).uppercased() + $0.dropFirst() }
+            .joined(separator: " ")
+        return name.isEmpty ? bundleID : name
+    }
+
     // MARK: - Private
 
     private func performResolution(bundleID: String, clientType: Int) -> (name: String, path: String) {
@@ -45,14 +65,6 @@ public final class AppResolver {
             return (name, url.path)
         }
 
-        // Fallback: derive display name from the last component of the bundle ID
-        let parts = bundleID.split(separator: ".")
-        let raw = parts.last.map(String.init) ?? bundleID
-        let name = raw
-            .replacingOccurrences(of: "-", with: " ")
-            .split(separator: " ")
-            .map { $0.prefix(1).uppercased() + $0.dropFirst() }
-            .joined(separator: " ")
-        return (name.isEmpty ? bundleID : name, "Path not found")
+        return (Self.displayName(fromBundleID: bundleID), "Path not found")
     }
 }
