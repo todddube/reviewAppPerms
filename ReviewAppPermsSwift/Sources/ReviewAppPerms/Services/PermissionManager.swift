@@ -4,12 +4,22 @@ import AppKit
 /// Errors thrown by permission management actions.
 public enum PermissionActionError: Error, LocalizedError {
     case unsupportedService(String)
+    case appNotInstalled(appName: String, serviceName: String)
     case tccutilFailed(String)
 
     public var errorDescription: String? {
         switch self {
         case .unsupportedService(let service):
             return "'\(service)' cannot be managed via tccutil."
+        case .appNotInstalled(let appName, let serviceName):
+            // macOS `tccutil reset <service> <bundleID>` resolves the bundle ID through
+            // LaunchServices first and fails with OSStatus -10814 when no installed app
+            // matches — i.e. this is an orphaned grant for a deleted app. There is no
+            // per-app way to clear it; the row is inert until the app is reinstalled.
+            return "\(appName) is no longer installed, so macOS can't revoke just its "
+                + "\(serviceName) permission. Reinstall the app to revoke it, or reset the "
+                + "entire \(serviceName) category in System Settings. (This grant is inert "
+                + "while the app is uninstalled.)"
         case .tccutilFailed(let output):
             return "tccutil failed: \(output)"
         }
@@ -142,9 +152,31 @@ public final class PermissionManager: Sendable {
         guard permission.clientType != 1 else {
             throw PermissionActionError.unsupportedService(permission.serviceName)
         }
-        try await Task.detached(priority: .userInitiated) { [self] in
-            _ = try self.runTccutil(args: ["reset", service, permission.bundleID])
-        }.value
+        do {
+            try await Task.detached(priority: .userInitiated) { [self] in
+                _ = try self.runTccutil(args: ["reset", service, permission.bundleID])
+            }.value
+        } catch let error as PermissionActionError {
+            // Re-map the "app not installed" failure into an actionable message rather than
+            // surfacing the raw `tccutil: No such bundle identifier … (-10814)` string.
+            if case .tccutilFailed(let output) = error, Self.isAppNotInstalledFailure(output) {
+                throw PermissionActionError.appNotInstalled(
+                    appName: permission.appName.isEmpty ? permission.bundleID : permission.appName,
+                    serviceName: permission.serviceName
+                )
+            }
+            throw error
+        }
+    }
+
+    /// Whether a `tccutil` failure indicates the target bundle ID has no installed app.
+    ///
+    /// `tccutil reset` resolves the bundle ID via LaunchServices and returns OSStatus
+    /// -10814 (`kLSApplicationNotFoundErr`) when nothing matches — the signature of an
+    /// orphaned grant left behind by a deleted app.
+    private static func isAppNotInstalledFailure(_ output: String) -> Bool {
+        output.contains("-10814")
+            || output.localizedCaseInsensitiveContains("No such bundle identifier")
     }
 
     /// Attempts to revoke all orphaned permissions (those whose app paths no longer exist).

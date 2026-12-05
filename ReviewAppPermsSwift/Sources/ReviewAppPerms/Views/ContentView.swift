@@ -470,8 +470,13 @@ public struct ContentView: View {
             let result = await PermissionManager.shared.revokeAllOrphaned(viewModel.permissions)
             if result.failed.isEmpty {
                 showToast("Removed \(result.succeeded) orphaned permission\(result.succeeded == 1 ? "" : "s")", isError: false)
+            } else if result.succeeded == 0 {
+                // Orphans are, by definition, apps that are no longer installed — exactly the
+                // case macOS `tccutil` refuses to reset by bundle ID. Explain rather than dump
+                // a bare list of names the user can't act on.
+                showToast("macOS can't revoke \(result.failed.count) orphaned permission\(result.failed.count == 1 ? "" : "s") — the apps are uninstalled. Reinstall an app to revoke it, or reset its category in System Settings.", isError: true)
             } else {
-                showToast("Removed \(result.succeeded), failed: \(result.failed.joined(separator: ", "))", isError: true)
+                showToast("Removed \(result.succeeded), couldn't revoke \(result.failed.count) (apps uninstalled)", isError: true)
             }
             await viewModel.reload()
         }
